@@ -96,6 +96,7 @@ a.back{display:inline-block;margin-top:16px;color:inherit;font-size:14px}
  <label><input type="checkbox" id="noChain">チェーン除外</label>
  <label><input type="checkbox" id="onlyWant">行きたいだけ</label>
  <label id="unkWrap"><input type="checkbox" id="showUnk" checked>営業時間不明も表示</label>
+ <label id="oldWrap"><input type="checkbox" id="hideOld" checked>古い情報（5年以上更新なし）を隠す</label>
 </div>
 <div id="status">「お店を探す」を押してね</div>
 <div id="list"></div>
@@ -110,7 +111,7 @@ a.back{display:inline-block;margin-top:16px;color:inherit;font-size:14px}
 
 <h2>設定</h2>
 <div class="card">
- <div class="small" style="margin-bottom:6px">Google の APIキーを入れると評価・正確な営業時間が出ます。無しでも OpenStreetMap のデータで動きます（評価なし）。</div>
+ <div class="small" style="margin-bottom:6px">Google の APIキーを入れると評価・正確な営業時間が出ます。無しでも OpenStreetMap のデータで動きますが、評価・写真がなく、閉店済みの店や営業時間不明の店が混ざります。</div>
  <div class="row"><input id="key" placeholder="Google APIキー（任意）" autocomplete="off"><button id="saveKey" class="sub">保存</button></div>
  <details style="margin-top:10px"><summary>APIキーの作り方</summary>
  <ol>
@@ -157,7 +158,7 @@ $('tHere').onclick=()=>{mode='here';$('tHere').classList.add('on');$('tSta').cla
 $('tSta').onclick=()=>{mode='sta';$('tSta').classList.add('on');$('tHere').classList.remove('on');$('staRow').style.display='flex';$('sta').focus()};
 $('sta').onkeydown=e=>{if(e.key==='Enter'){$('sta').blur();locate()}};
 $('search').onclick=locate;
-['sort','minR','showUnk','onlyWant'].forEach(id=>$(id).onchange=render);
+['sort','minR','showUnk','onlyWant','hideOld'].forEach(id=>$(id).onchange=render);
 $('noChain').checked=S.noChain;$('noChain').onchange=e=>{S.noChain=e.target.checked;save();render()};
 $('days').value=S.days;$('days').onchange=e=>{S.days=+e.target.value;save();render()};
 $('key').value=S.key;$('saveKey').onclick=()=>{S.key=$('key').value.trim();save();status(S.key?'APIキーを保存しました':'APIキーを消しました（OpenStreetMapで検索します）')};
@@ -197,7 +198,7 @@ async function search(more){
  loading=true;status(center.label+' 周辺を検索中…');$('more').style.display='none';
  try{
   if(S.key)await searchGoogle(R,more);else await searchOSM(R);
-  status(`${center.label} から ${R>=1000?R/1000+'km':R+'m'} 以内`+(S.key?'（Google）':'（OpenStreetMap）'));
+  status(`${center.label} から ${R>=1000?R/1000+'km':R+'m'} 以内`+(S.key?'（Google）':'（OpenStreetMap：閉店済みの店が混ざることがあります）'));
  }catch(e){status('検索エラー: '+(e.message||e))}
  loading=false;render();
 }
@@ -227,7 +228,7 @@ const CUISINE_JA={ramen:'ラーメン',noodle:'麺',japanese:'和食',sushi:'寿
  yakiniku:'焼肉',bbq:'焼肉',korean:'韓国料理',udon:'うどん',soba:'そば',coffee_shop:'カフェ',cafe:'カフェ',izakaya:'居酒屋',french:'フレンチ',thai:'タイ料理',
  donburi:'丼',tonkatsu:'とんかつ',tempura:'天ぷら',gyoza:'餃子',dumpling:'餃子',teishoku:'定食',steak_house:'ステーキ',chicken:'チキン',sandwich:'サンド',vietnamese:'ベトナム料理'};
 async function searchOSM(R){
- const q=`[out:json][timeout:25];nwr["amenity"~"^(restaurant|fast_food|cafe|food_court|pub)$"]["name"](around:${R},${center.lat},${center.lon});out center 300;`;
+ const q=`[out:json][timeout:25];nwr["amenity"~"^(restaurant|fast_food|cafe|food_court|pub)$"]["name"](around:${R},${center.lat},${center.lon});out center meta 300;`;
  const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)});
  if(!r.ok)throw new Error('OpenStreetMapが混雑中です。少し待ってね');
  const j=await r.json();
@@ -238,7 +239,8 @@ async function searchOSM(R){
   const oh=t.opening_hours?parseOH(t.opening_hours,new Date()):null;
   shops.push({id:e.type+e.id,name:t['name:ja']||t.name,genre:cs.map(c=>CUISINE_JA[c]).filter(Boolean)[0]||({restaurant:'レストラン',fast_food:'ファストフード',cafe:'カフェ',pub:'居酒屋'}[t.amenity]||''),
    lat,lon,rating:null,count:0,price:'',open:oh?oh.open:null,closeIn:oh?oh.closeIn:null,
-   url:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.name)}%20${lat},${lon}`,chain:!!t.brand,tags:cs});
+   url:`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,chain:!!t.brand,tags:cs,
+   upd:Math.max(Date.parse(e.timestamp)||0,Date.parse(t.check_date||t['survey:date']||'')||0)});
  }
 }
 // OSM opening_hours の簡易パーサ（よくある書式だけ。読めなければ null）
@@ -278,6 +280,7 @@ function recentDays(id){if(!S.days)return null;const h=S.hist.find(h=>h.id===id)
 function filtered(){
  const R=+$('rad').value,minR=+$('minR').value,g=GENRES[genre][1];
  let L=shops.map(s=>Object.assign(s,{d:dist(center,s)})).filter(s=>s.d<=R);
+ if(!S.key&&$('hideOld').checked){const lim=Date.now()-5*365*864e5;L=L.filter(s=>!s.upd||s.upd>=lim)}
  L=L.filter(s=>s.open===true||(s.open===null&&$('showUnk').checked));
  if(g&&!S.key)L=L.filter(s=>s.tags.some(t=>g.includes(t)));
  if(minR)L=L.filter(s=>s.rating&&s.rating>=minR);
@@ -290,6 +293,7 @@ function badges(s){
  let h='';
  if(s.open===true)h+=s.closeIn!=null&&s.closeIn<=60?`<span class="badge warn">閉店まで${s.closeIn}分</span>`:'<span class="badge ok">営業中</span>';
  else if(s.open===null)h+='<span class="badge gray">営業時間不明</span>';
+ if(s.upd)h+=`<span class="badge gray">${new Date(s.upd).getFullYear()}年の情報</span>`;
  const r=recentDays(s.id);if(r!=null)h+=`<span class="badge gray">${r?r+'日前に行った':'今日行った'}</span>`;
  return h;
 }
@@ -297,7 +301,7 @@ const metaTxt=s=>[s.genre,`${s.d}m・徒歩${Math.max(1,Math.round(s.d/80))}分`
 let view=[];
 function render(){
  view=center?filtered():[];
- $('unkWrap').style.display=S.key?'none':'flex';
+ $('unkWrap').style.display=$('oldWrap').style.display=S.key?'none':'flex';
  $('list').innerHTML=view.map((s,i)=>{const rd=recentDays(s.id)!=null;
   return `<div class="shop${unchecked.has(s.id)||rd?' dim':''}"><input type="checkbox" data-i="${i}" ${unchecked.has(s.id)||rd?'':'checked'} ${rd?'disabled':''}>
   <div class="main" data-d="${i}"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(metaTxt(s))}</div>${badges(s)}</div>
