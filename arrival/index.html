@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="到着カウント">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>到着時刻カウントダウン</title>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:"M PLUS 1p",system-ui,sans-serif;background:#0f2a2e;color:#fff;min-height:100vh;
+ padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 24px);-webkit-tap-highlight-color:transparent}
+h1{font-size:26px;font-weight:800;margin-bottom:14px}
+h2{font-size:15px;font-weight:800;margin:18px 0 8px;opacity:.8}
+.card{background:#1a3c42;border-radius:18px;padding:14px;margin-bottom:12px}
+input,button{font:inherit;font-size:17px;border-radius:12px;border:0}
+input{width:100%;padding:12px;background:#fff;color:#111}
+button{padding:12px 14px;background:#2bd4a4;color:#06302a;font-weight:800}
+button.sub{background:#2c5960;color:#fff}
+button.big{width:100%;font-size:22px;padding:16px;margin-top:10px}
+.row{display:flex;gap:8px;align-items:center}
+.row>input{flex:1}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.modes button{background:#2c5960;color:#fff;padding:10px 0;font-size:15px}
+.modes button.on{background:#ffd54a;color:#2b1a10}
+.list button{display:block;width:100%;text-align:left;background:#2c5960;color:#fff;font-weight:500;font-size:15px;margin-top:6px}
+.list small,.muted{opacity:.65;font-size:13px}
+.sel{background:#ffd54a;color:#2b1a10;border-radius:12px;padding:10px;font-weight:800;margin-top:8px}
+#run{text-align:center}
+#left{font-size:88px;font-weight:800;line-height:1;margin:18px 0 6px;font-variant-numeric:tabular-nums}
+#eta{font-size:30px;font-weight:800}
+#info{font-size:14px;opacity:.75;margin-top:10px;line-height:1.6}
+#run.late #left{color:#ff7a6b}
+a.gm{display:block;text-align:center;background:#fff;color:#1a3c42;border-radius:12px;padding:12px;font-weight:800;text-decoration:none;margin:8px 0}
+label{font-size:14px;opacity:.8;display:block;margin:10px 0 4px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="setup">
+<h1>到着時刻カウントダウン</h1>
+
+<div class="card">
+ <div class="modes" id="modes">
+  <button data-m="walk" class="on">🚶徒歩</button><button data-m="bike">🚲自転車</button><button data-m="car">🚗車</button><button data-m="train">🚃電車</button>
+ </div>
+</div>
+
+<div class="card">
+ <b>目的地</b>
+ <div class="row" style="margin-top:8px"><input id="q" placeholder="例: 名古屋駅 / 住所 / 店名"><button onclick="search('dest')">検索</button></div>
+ <div class="list" id="res-dest"></div>
+ <div id="sel-dest"></div>
+ <div class="list" id="favs"></div>
+</div>
+
+<div class="card hide" id="train">
+ <a class="gm" id="gmlink" target="_blank">Googleマップで乗換を調べる ↗</a>
+ <div class="muted">Googleマップで「最後に乗る電車」の到着時刻と降車駅だけ見て入力。駅から目的地の徒歩はこっちで計算します。</div>
+ <label>降車駅</label>
+ <div class="row"><input id="qs" placeholder="例: 栄駅"><button onclick="search('st')">検索</button></div>
+ <div class="list" id="res-st"></div>
+ <div id="sel-st"></div>
+ <label>最後の電車の到着時刻</label>
+ <input type="time" id="tarr">
+</div>
+
+<button class="big" id="go" onclick="start()">スタート</button>
+<div class="muted" id="msg" style="margin-top:10px"></div>
+
+<h2>あなたの補正</h2>
+<div class="card muted" id="learn"></div>
+</div>
+
+<div id="run" class="hide">
+ <div class="muted" id="rdest"></div>
+ <div id="left">--:--</div>
+ <div id="eta"></div>
+ <div id="info"></div>
+ <button class="big" onclick="arrived()">🏁 着いた！</button>
+ <button class="big sub" onclick="stop()">やめる</button>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('arr_'+k))??d}catch(e){return d}},set:(k,v)=>localStorage.setItem('arr_'+k,JSON.stringify(v))};
+// 学習データ: 速度(km/h)と車の倍率、ルート別ズレ(分)
+let P=LS.get('prof',{walk:4.8,bike:15,car:1.3});
+let routes=LS.get('routes',{});   // key -> [ズレ分...]
+let favs=LS.get('favs',[]);       // {name,lat,lon}
+let mode='walk',dest=null,st=null,trip=LS.get('trip',null),pos=null,watch=null,timer=null,lastRoute=0,lastPos=null,wake=null;
+
+document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;
+ document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x===b));
+ $('train').classList.toggle('hide',mode!=='train');updLink();});
+
+function hav(a,b){const R=6371e3,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;
+ const h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+const fmtT=t=>{const d=new Date(t);return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// 現在地
+function getPos(){return new Promise((ok,ng)=>navigator.geolocation.getCurrentPosition(
+ p=>ok(pos={lat:p.coords.latitude,lon:p.coords.longitude}),ng,{enableHighAccuracy:true,timeout:15000}));}
+
+// 場所検索 (OpenStreetMap Nominatim)
+async function search(kind){
+ const q=$(kind==='dest'?'q':'qs').value.trim();if(!q)return;
+ const box=$('res-'+kind);box.innerHTML='<div class="muted">検索中…</div>';
+ let u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=jp&accept-language=ja&q='+encodeURIComponent(q);
+ if(pos){const d=0.5;u+=`&viewbox=${pos.lon-d},${pos.lat+d},${pos.lon+d},${pos.lat-d}`;}
+ try{const r=await (await fetch(u)).json();
+  if(!r.length){box.innerHTML='<div class="muted">見つかりませんでした。住所や別の書き方で試してください</div>';return;}
+  box.innerHTML='';r.forEach(x=>{const b=document.createElement('button');
+   const name=x.name||x.display_name.split(',')[0];
+   b.innerHTML=esc(name)+'<br><small>'+esc(x.display_name.split(',').slice(1,4).join(','))+'</small>';
+   b.onclick=()=>pick(kind,{name,lat:+x.lat,lon:+x.lon});box.appendChild(b);});
+ }catch(e){box.innerHTML='<div class="muted">検索に失敗しました</div>';}
+}
+function pick(kind,p){
+ if(kind==='dest'){dest=p;$('res-dest').innerHTML='';$('sel-dest').innerHTML=`<div class="sel">📍 ${esc(p.name)}</div>`;}
+ else{st=p;$('res-st').innerHTML='';$('sel-st').innerHTML=`<div class="sel">🚉 ${esc(p.name)}</div>`;}
+ updLink();
+}
+function updLink(){
+ const o=pos?`&origin=${pos.lat},${pos.lon}`:'';
+ $('gmlink').href=dest?`https://www.google.com/maps/dir/?api=1${o}&destination=${dest.lat},${dest.lon}&travelmode=transit`:'https://www.google.com/maps';
+}
+function drawFavs(){
+ $('favs').innerHTML=favs.length?'<div class="muted" style="margin-top:10px">よく行く場所</div>':'';
+ favs.forEach(f=>{const b=document.createElement('button');b.textContent='⭐ '+f.name;b.onclick=()=>pick('dest',f);$('favs').appendChild(b);});
+}
+
+// 経路 (FOSSGIS OSRM: 徒歩/自転車/車)
+async function route(a,b,m){
+ const prof={walk:'routed-foot',bike:'routed-bike',car:'routed-car'}[m];
+ try{const r=await (await fetch(`https://routing.openstreetmap.de/${prof}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`)).json();
+  if(r.routes&&r.routes[0])return{dist:r.routes[0].distance,dur:r.routes[0].duration,ok:true};}catch(e){}
+ return{dist:hav(a,b)*1.3,dur:hav(a,b)*1.3/(m==='car'?8:m==='bike'?4:1.3),ok:false}; // 失敗時は直線×1.3
+}
+// 学習込みの所要秒数
+function secFor(m,r){return m==='car'?r.dur*P.car:r.dist/(P[m==='bike'?'bike':'walk']/3.6);}
+const rkey=(m,d,s)=>m+':'+d.lat.toFixed(4)+','+d.lon.toFixed(4)+(s?'@'+s.lat.toFixed(3)+','+s.lon.toFixed(3):'');
+function offset(k){const a=routes[k]||[];return a.length?a.reduce((x,y)=>x+y,0)/a.length*60:0;}
+
+async function start(){
+ $('msg').textContent='';
+ if(!dest){$('msg').textContent='目的地を選んでください';return;}
+ const legMode=mode==='train'?'walk':mode;let from,t0;
+ if(mode==='train'){
+  if(!st||!$('tarr').value){$('msg').textContent='降車駅と到着時刻を入れてください';return;}
+  const [h,mi]=$('tarr').value.split(':').map(Number);const d=new Date();d.setHours(h,mi,0,0);
+  if(d-Date.now()<-6*3600e3)d.setDate(d.getDate()+1);
+  from=st;t0=+d;
+ }else{
+  $('msg').textContent='現在地を取得中…';
+  try{from=await getPos();}catch(e){$('msg').textContent='位置情報が使えません（設定で許可してください）';return;}
+  t0=Date.now();
+ }
+ $('msg').textContent='経路を計算中…';
+ const r=await route(from,dest,legMode);
+ const k=rkey(mode,dest,mode==='train'?st:null);
+ const base=secFor(legMode,r),off=offset(k);
+ trip={mode,legMode,dest,st,t0,dist:r.dist,dur:r.dur,base,off,key:k,eta:t0+(base+off)*1000,routeOk:r.ok,startAt:Date.now()};
+ LS.set('trip',trip);
+ if(!favs.some(f=>f.name===dest.name)){favs.unshift(dest);favs=favs.slice(0,8);LS.set('favs',favs);}
+ $('msg').textContent='';showRun();
+}
+
+function showRun(){
+ $('setup').classList.add('hide');$('run').classList.remove('hide');
+ $('rdest').textContent=({walk:'🚶',bike:'🚲',car:'🚗',train:'🚃'}[trip.mode])+' '+trip.dest.name+' まで';
+ clearInterval(timer);timer=setInterval(tick,250);tick();
+ if(trip.mode!=='train'&&navigator.geolocation)watch=navigator.geolocation.watchPosition(onMove,()=>{},{enableHighAccuracy:true});
+ if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{});
+}
+// 移動中: 1分ごと or 150m動いたら再計算
+async function onMove(p){
+ const now={lat:p.coords.latitude,lon:p.coords.longitude};pos=now;
+ if(Date.now()-lastRoute<60e3&&lastPos&&hav(lastPos,now)<150)return;
+ lastRoute=Date.now();lastPos=now;
+ const r=await route(now,trip.dest,trip.legMode);if(!trip)return;
+ trip.eta=Date.now()+(secFor(trip.legMode,r)+trip.off)*1000;trip.remDist=r.dist;LS.set('trip',trip);
+}
+function tick(){
+ if(!trip)return;const now=Date.now();let s=Math.round((trip.eta-now)/1000);
+ $('run').classList.toggle('late',s<0);const a=Math.abs(s);
+ const h=Math.floor(a/3600),m=Math.floor(a%3600/60),sec=a%60;
+ $('left').textContent=(s<0?'+':'')+(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(sec).padStart(2,'0');
+ $('eta').textContent=fmtT(trip.eta)+' 着予定';
+ let i=[];
+ if(trip.mode==='train'){i.push(`${trip.st.name} ${fmtT(trip.t0)}着 → 徒歩 ${Math.round(trip.base/60)}分`);
+  if(now<trip.t0)i.push('（降車駅に着くまで）');}
+ const d=trip.remDist??trip.dist;i.push('残り '+(d>=1000?(d/1000).toFixed(1)+'km':Math.round(d)+'m'));
+ if(trip.off)i.push(`このルートの補正 ${trip.off>0?'+':''}${Math.round(trip.off/60)}分`);
+ if(!trip.routeOk)i.push('※経路取得に失敗、直線距離で推定');
+ $('info').innerHTML=i.join('<br>');
+}
+function arrived(){
+ const now=Date.now(),actual=(now-trip.t0)/1000;
+ if(actual>30&&actual<6*3600){
+  // ① 速度/倍率の学習（だいたい合ってる時だけ反映）
+  const ratio=actual/trip.base;
+  if(ratio>0.5&&ratio<2){const m=trip.legMode;
+   if(m==='car')P.car=+(P.car*(0.7+0.3*ratio)).toFixed(3);
+   else{const k=m==='bike'?'bike':'walk';P[k]=+(P[k]*(0.7+0.3/ratio)).toFixed(2);}
+   LS.set('prof',P);}
+  // ② ルート別のズレ(予定との差, 分) 直近5回
+  const diff=(now-trip.eta)/60000+trip.off/60;
+  const a=routes[trip.key]||[];a.push(+diff.toFixed(1));routes[trip.key]=a.slice(-5);LS.set('routes',routes);
+  alertMsg(`予定 ${fmtT(trip.eta)} → 実際 ${fmtT(now)}（${(now-trip.eta)/60000>=0?'+':''}${Math.round((now-trip.eta)/60000)}分）。次から補正します！`);
+ }
+ stop();
+}
+function alertMsg(t){$('msg').textContent=t;}
+function stop(){trip=null;LS.set('trip',null);clearInterval(timer);if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;
+ if(wake){wake.release().catch(()=>{});wake=null;}
+ $('run').classList.add('hide');$('setup').classList.remove('hide');drawLearn();}
+function drawLearn(){
+ const n=Object.keys(routes).length;
+ $('learn').innerHTML=`歩く速さ ${P.walk} km/h（分速${Math.round(P.walk/0.06)}m）<br>自転車 ${P.bike} km/h<br>車 地図の予想 ×${P.car}<br>学習済みルート ${n}件<br>
+ <button class="sub" style="margin-top:8px;font-size:13px;padding:6px 10px" onclick="if(confirm('補正をリセットしますか？')){localStorage.removeItem('arr_prof');localStorage.removeItem('arr_routes');location.reload()}">リセット</button>`;
+}
+drawFavs();drawLearn();
+getPos().then(updLink).catch(()=>{});
+if(trip)showRun();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&trip&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{});});
+</script>
+</body>
+</html>
