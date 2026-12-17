@@ -49,7 +49,7 @@ button:disabled{opacity:.4}
 .map{font-size:12px;color:#3a7bd5;text-decoration:none;white-space:nowrap}
 #spinBar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);background:#fff4e0ee;backdrop-filter:blur(6px)}
 #spinBar button{width:100%;font-size:20px;padding:14px;background:#e8402a}
-#rl{position:fixed;inset:0;background:#3a1f0de6;display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;color:#fff;z-index:9}
+#rl{position:fixed;inset:0;background:#3a1f0de6;display:none;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);color:#fff;z-index:9}
 .wrap{position:relative;width:min(90vw,400px);aspect-ratio:1}
 canvas{width:100%;height:100%;display:block}
 .pin{position:absolute;left:50%;top:-8px;transform:translateX(-50%);border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #fff;filter:drop-shadow(0 2px 2px #0006)}
@@ -58,6 +58,18 @@ canvas{width:100%;height:100%;display:block}
 #rl .btns{display:flex;flex-direction:column;gap:8px;width:min(90vw,400px)}
 #rl .btns button{font-size:18px;padding:13px}
 #go{background:#2bb673}#veto{background:#a76ce8}#close{background:#fff3;color:#fff}
+.photos{display:flex;gap:8px;overflow-x:auto;margin:8px 0;min-height:0}
+.photos figure{flex:none;margin:0;position:relative}
+.photos img{height:150px;border-radius:12px;display:block;background:#0002}
+.photos figcaption{position:absolute;left:6px;bottom:4px;font-size:10px;color:#fff;text-shadow:0 0 3px #000}
+#rl>*{flex:none}#rlPh{width:min(90vw,400px)}#rlPh img{height:110px}
+#rl.ph .wrap{width:min(72vw,320px)}.wrap{transition:width .3s}
+#sheet{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;z-index:10}
+#sheet .in{background:#fff4e0;width:100%;max-height:88vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:16px 14px calc(env(safe-area-inset-bottom) + 16px)}
+.rev{background:#fff;border-radius:12px;padding:10px;margin-bottom:8px;font-size:14px;line-height:1.6}
+.rev b{font-size:13px}.rev p{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.rev.open p{display:block}
+.attr{font-size:11px;opacity:.6;margin-top:6px}
 details{font-size:14px;line-height:1.7}
 details summary{font-weight:800;margin-bottom:6px}
 details ol{padding-left:20px}
@@ -115,9 +127,10 @@ a.back{display:inline-block;margin-top:16px;color:inherit;font-size:14px}
 
 <div id="spinBar"><button id="spin" disabled>ルーレットで決める</button></div>
 
+<div id="sheet"><div class="in"><div id="shBody"></div><div class="row" style="margin-top:10px"><a id="shMap" target="_blank" style="flex:1"><button style="width:100%">地図で開く</button></a><button class="sub" id="shClose">閉じる</button></div></div></div>
 <div id="rl">
  <div class="wrap"><canvas id="cv" width="800" height="800"></canvas><div class="pin"></div></div>
- <div id="res"></div><div id="resMeta"></div>
+ <div id="res"></div><div id="resMeta"></div><div class="photos" id="rlPh"></div>
  <div class="btns"><button id="go" style="display:none">ここに行く！</button><button id="veto" style="display:none">拒否権を使う</button><button id="close">閉じる</button></div>
 </div>
 
@@ -206,7 +219,7 @@ async function searchGoogle(R,more){
   if(oh&&oh.nextCloseTime)closeIn=Math.round((new Date(oh.nextCloseTime)-Date.now())/60000);
   shops.push({id:p.id,name:p.displayName.text,genre:p.primaryTypeDisplayName?p.primaryTypeDisplayName.text:'',lat:p.location.latitude,lon:p.location.longitude,
    rating:p.rating||null,count:p.userRatingCount||0,price:{PRICE_LEVEL_INEXPENSIVE:'¥',PRICE_LEVEL_MODERATE:'¥¥',PRICE_LEVEL_EXPENSIVE:'¥¥¥',PRICE_LEVEL_VERY_EXPENSIVE:'¥¥¥¥'}[p.priceLevel]||'',
-   open:oh?oh.openNow:null,closeIn,url:p.googleMapsUri,chain:false,tags:[]});
+   open:oh?oh.openNow:null,closeIn,url:p.googleMapsUri,chain:false,tags:[],g:true});
  }
  $('more').style.display=nextToken?'block':'none';
 }
@@ -287,7 +300,7 @@ function render(){
  $('unkWrap').style.display=S.key?'none':'flex';
  $('list').innerHTML=view.map((s,i)=>{const rd=recentDays(s.id)!=null;
   return `<div class="shop${unchecked.has(s.id)||rd?' dim':''}"><input type="checkbox" data-i="${i}" ${unchecked.has(s.id)||rd?'':'checked'} ${rd?'disabled':''}>
-  <div class="main"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(metaTxt(s))}</div>${badges(s)}</div>
+  <div class="main" data-d="${i}"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(metaTxt(s))}</div>${badges(s)}</div>
   <div class="side"><button class="star${isWant(s.id)?' on':''}" data-w="${i}">★</button><a class="map" href="${esc(s.url)}" target="_blank">地図</a></div></div>`}).join('')
   ||(center&&shops.length?'<div class="small">条件に合うお店がありません</div>':'');
  if(center&&!shops.length&&!loading)$('list').innerHTML='<div class="small">営業中のお店が見つかりませんでした。範囲を広げてみてね</div>';
@@ -296,6 +309,7 @@ function render(){
 }
 $('list').onclick=e=>{
  const c=e.target.closest('input[type=checkbox]');if(c){const s=view[c.dataset.i];c.checked?unchecked.delete(s.id):unchecked.add(s.id);render();return}
+ const dd=e.target.closest('[data-d]');if(dd){openSheet(view[dd.dataset.d]);return}
  const w=e.target.closest('[data-w]');if(w){const s=view[w.dataset.w];
   if(isWant(s.id))S.want=S.want.filter(x=>x.id!==s.id);else S.want.unshift({id:s.id,name:s.name,url:s.url});save();render()}
 };
@@ -337,7 +351,7 @@ $('spin').onclick=()=>{
 };
 function spin(){
  if(spinning)return;spinning=true;
- ['go','veto'].forEach(id=>$(id).style.display='none');$('res').textContent='';$('resMeta').textContent='';
+ ['go','veto'].forEach(id=>$(id).style.display='none');$('rlPh').innerHTML='';$('rl').classList.remove('ph');$('res').textContent='';$('resMeta').textContent='';
  const n=wheel.length,a=2*Math.PI/n,idx=Math.floor(Math.random()*n);
  let end=-(idx*a+a/2)+(Math.random()-.5)*a*.7;const start=rot;while(end<start+Math.PI*12)end+=Math.PI*2;
  const T=4200,t0=performance.now();let last=-1;
@@ -348,6 +362,7 @@ function spin(){
   rot%=2*Math.PI;spinning=false;picked=wheel[idx];
   $('res').textContent='🍽 '+picked.name;$('resMeta').textContent=metaTxt(picked)+(picked.closeIn!=null&&picked.closeIn<=60?`　⚠ 閉店まで${picked.closeIn}分`:'');
   fanfare();if(navigator.vibrate)navigator.vibrate(80);
+  const me=picked;details(me).then(d=>{if(picked===me&&d){$('rlPh').innerHTML=photosHTML(d,3);$('rl').classList.toggle('ph',!!$('rlPh').innerHTML)}}).catch(()=>{});
   $('go').style.display='block';$('veto').style.display=vetoLeft>0?'block':'none';$('veto').textContent=`拒否権を使う（残り${vetoLeft}回）`;
  })(t0);
 }
@@ -355,6 +370,34 @@ $('veto').onclick=()=>{if(!picked||vetoLeft<=0)return;vetoLeft--;wheel=wheel.fil
 $('go').onclick=()=>{if(!picked)return;S.hist=[{id:picked.id,name:picked.name,t:Date.now()},...S.hist.filter(h=>h.id!==picked.id)].slice(0,60);save();
  window.open(picked.url,'_blank');$('rl').style.display='none';render()};
 $('close').onclick=()=>{if(!spinning)$('rl').style.display='none'};
+// ---- 写真・口コミ（Googleのみ。開いた時だけ取得＝無料枠節約） ----
+const detCache={};
+async function details(s){
+ if(!s.g||!S.key)return null;
+ if(detCache[s.id])return detCache[s.id];
+ const r=await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(s.id)}?languageCode=ja`,{headers:{'X-Goog-Api-Key':S.key,'X-Goog-FieldMask':'photos,reviews'}});
+ const j=await r.json();if(j.error)throw new Error(j.error.message);return detCache[s.id]=j;
+}
+const photoUrl=ph=>`https://places.googleapis.com/v1/${ph.name}/media?maxWidthPx=600&key=${encodeURIComponent(S.key)}`;
+function photosHTML(d,n){
+ return (d.photos||[]).slice(0,n).map(ph=>{const a=(ph.authorAttributions||[])[0];
+  return `<figure><img src="${esc(photoUrl(ph))}" loading="lazy" alt="">${a?`<figcaption>${esc(a.displayName)}</figcaption>`:''}</figure>`}).join('');
+}
+async function openSheet(s){
+ $('shMap').href=s.url;$('sheet').style.display='flex';
+ const head=`<div class="nm" style="font-size:20px;font-weight:800">${esc(s.name)}</div><div class="small">${esc(metaTxt(s))}</div>${badges(s)}`;
+ if(!s.g||!S.key){$('shBody').innerHTML=head+'<div class="small" style="margin-top:10px">写真・口コミは Google APIキーを設定すると見られます。</div>';return}
+ $('shBody').innerHTML=head+'<div class="small" style="margin-top:10px">写真を読み込み中…</div>';
+ try{
+  const d=await details(s);
+  const ph=photosHTML(d,5),rv=(d.reviews||[]).slice(0,3).map(r=>`<div class="rev"><b>${'★'.repeat(Math.round(r.rating||0))}　${esc(r.relativePublishTimeDescription||'')}</b><p>${esc((r.text||r.originalText||{}).text||'')}</p></div>`).join('');
+  $('shBody').innerHTML=head+(ph?`<div class="photos">${ph}</div>`:'<div class="small" style="margin:10px 0">写真はありません</div>')
+   +(rv?'<h2 style="margin-top:8px">口コミ</h2>'+rv:'')+'<div class="attr">写真・口コミ: Google マップ</div>';
+ }catch(e){$('shBody').innerHTML=head+'<div class="small" style="margin-top:10px">読み込めませんでした: '+esc(e.message)+'</div>'}
+}
+$('shBody').onclick=e=>{const r=e.target.closest('.rev');if(r)r.classList.toggle('open')};
+$('shClose').onclick=()=>$('sheet').style.display='none';
+$('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').style.display='none'};
 render();
 </script>
 </body>
