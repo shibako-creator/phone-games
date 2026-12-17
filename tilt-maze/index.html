@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="傾き迷路">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>傾き迷路</title>
+<meta name="claude:search" content="スマホを傾けてボールを転がし、迷路のゴールを目指すミニゲーム。傾きセンサーが使えない環境では画面を指でドラッグした方向にボールが転がる。ニックネームを入れて遊び、クリアタイムの速い順に端末内のトップ10ランキングが出る、毎回ちがう迷路が自動で作られる。ラビリンス、ボール転がし、傾きゲーム。">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:"M PLUS 1p",system-ui,sans-serif;color:#fff;background:#2b1a10;overflow:hidden;
+ -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+#hud{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;font-size:16px;z-index:2}
+#time{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+#best{opacity:.8}
+#retry{font:inherit;color:#fff;background:rgba(255,255,255,.15);border:0;border-radius:22px;padding:0 16px;height:44px}
+canvas{position:fixed;left:0;top:0;touch-action:none}
+.ov{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;
+ background:rgba(30,16,8,.92);padding:calc(env(safe-area-inset-top) + 40px) 24px calc(env(safe-area-inset-bottom) + 24px)}
+.ov.on{display:flex}
+.ov h1{font-size:clamp(40px,13vw,64px);font-weight:800;line-height:1.05}
+.ov p{font-size:17px;line-height:1.6;opacity:.9}
+.ov button{font:800 22px "M PLUS 1p",sans-serif;color:#2b1a10;background:#ffcf4a;border:0;border-radius:18px;padding:18px 40px;min-width:240px}
+#mode{font-size:14px;opacity:.7}
+#nick{font:500 18px "M PLUS 1p",sans-serif;width:min(100%,280px);padding:14px 16px;border-radius:14px;border:0;text-align:center}
+#rank{list-style:none;padding:0;width:min(100%,320px);font-size:17px;max-height:40vh;overflow-y:auto}
+#rank li{display:flex;justify-content:space-between;gap:12px;padding:7px 12px;border-radius:10px}
+#rank li:nth-child(odd){background:rgba(255,255,255,.07)}
+#rank li.me{background:#ffcf4a;color:#2b1a10;font-weight:800}
+#rank span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="hud"><div><div id="time">0.00</div><div id="best">ベスト --</div></div><button id="retry">新しい迷路</button></div>
+<canvas id="c"></canvas>
+<div class="ov on" id="start"><h1>傾き迷路</h1><p>iPhoneを傾けてボールを転がし<br>光るゴールまで運ぼう</p><input id="nick" maxlength="12" placeholder="ニックネーム"><button id="go">スタート</button><div id="mode"></div></div>
+<div class="ov" id="clear"><h1>ゴール！</h1><p id="res"></p><ol id="rank"></ol><button id="again">もう一回</button></div>
+<script>
+{
+const C=document.getElementById('c'),X=C.getContext('2d'),$=id=>document.getElementById(id);
+const COLS=7,ROWS=11;
+let W,H,cell,ox,oy,walls=[],ball,goal,running=false,t0=0,last=0,useTilt=false,tilt={x:0,y:0},base=null,drag=null,touchVec={x:0,y:0};
+let rank=[];try{rank=JSON.parse(localStorage.getItem('tiltMazeRank'))||[]}catch(e){}
+try{$('nick').value=localStorage.getItem('tiltMazeNick')||''}catch(e){}
+let best=rank[0]?rank[0].t:null;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const showBest=()=>$('best').textContent='ベスト '+(best?best.toFixed(2)+'秒':'--');showBest();
+
+function maze(){ // 穴掘り法で迷路生成
+  const v=[...Array(ROWS)].map(()=>Array(COLS).fill(false));
+  const R=[...Array(ROWS)].map(()=>Array(COLS).fill(true)),D=[...Array(ROWS)].map(()=>Array(COLS).fill(true));
+  const st=[[0,0]];v[0][0]=true;
+  while(st.length){const[r,c]=st[st.length-1];
+    const n=[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([a,b])=>a>=0&&b>=0&&a<ROWS&&b<COLS&&!v[a][b]);
+    if(!n.length){st.pop();continue}
+    const[a,b]=n[Math.random()*n.length|0];
+    if(a>r)D[r][c]=false;if(a<r)D[a][b]=false;if(b>c)R[r][c]=false;if(b<c)R[a][b]=false;
+    v[a][b]=true;st.push([a,b])}
+  return{R,D}}
+
+function layout(){
+  const dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;
+  C.width=W*dpr;C.height=H*dpr;C.style.width=W+'px';C.style.height=H+'px';X.setTransform(dpr,0,0,dpr,0,0);
+  const top=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))||0)+80;
+  cell=Math.min((W-24)/COLS,(H-top-24)/ROWS);ox=(W-cell*COLS)/2;oy=top+(H-top-cell*ROWS)/2-6}
+
+let M;
+function build(){
+  const t=cell*0.14;walls=[];
+  const add=(x,y,w,h)=>walls.push({x:x-t/2,y:y-t/2,w:w+t,h:h+t});
+  add(ox,oy,cell*COLS,0);add(ox,oy+cell*ROWS,cell*COLS,0);add(ox,oy,0,cell*ROWS);add(ox+cell*COLS,oy,0,cell*ROWS);
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(M.R[r][c]&&c<COLS-1)add(ox+(c+1)*cell,oy+r*cell,0,cell);
+    if(M.D[r][c]&&r<ROWS-1)add(ox+c*cell,oy+(r+1)*cell,cell,0)}
+  goal={x:ox+(COLS-.5)*cell,y:oy+(ROWS-.5)*cell,r:cell*.32}}
+
+function reset(newMaze){
+  if(newMaze||!M)M=maze();layout();build();
+  ball={x:ox+cell/2,y:oy+cell/2,vx:0,vy:0,r:cell*.26};
+  $('time').textContent='0.00';draw()}
+
+function collide(){
+  for(const w of walls){
+    const cx=Math.max(w.x,Math.min(ball.x,w.x+w.w)),cy=Math.max(w.y,Math.min(ball.y,w.y+w.h));
+    let dx=ball.x-cx,dy=ball.y-cy,d=Math.hypot(dx,dy);
+    if(d<ball.r){
+      if(d===0){dx=0;dy=-1;d=1}
+      const nx=dx/d,ny=dy/d,p=ball.r-d;ball.x+=nx*p;ball.y+=ny*p;
+      const vn=ball.vx*nx+ball.vy*ny;if(vn<0){ball.vx-=1.4*vn*nx;ball.vy-=1.4*vn*ny}}}}
+
+function step(dt){
+  let ax,ay;
+  if(useTilt){ax=tilt.x;ay=tilt.y}else{ax=touchVec.x;ay=touchVec.y}
+  const g=cell*28;ball.vx+=ax*g*dt;ball.vy+=ay*g*dt;
+  const f=Math.pow(.5,dt*1.2);ball.vx*=f;ball.vy*=f;
+  const max=cell*12,sp=Math.hypot(ball.vx,ball.vy);if(sp>max){ball.vx*=max/sp;ball.vy*=max/sp}
+  const n=Math.ceil(sp*dt/(ball.r*.4))||1;
+  for(let i=0;i<n;i++){ball.x+=ball.vx*dt/n;ball.y+=ball.vy*dt/n;collide()}
+  if(Math.hypot(ball.x-goal.x,ball.y-goal.y)<goal.r)win()}
+
+function draw(){
+  X.clearRect(0,0,W,H);
+  X.fillStyle='#c8955c';X.fillRect(ox,oy,cell*COLS,cell*ROWS); // 木の盤
+  const p=.5+.5*Math.sin(performance.now()/250);
+  X.fillStyle=`rgba(255,220,80,${.35+.4*p})`;X.beginPath();X.arc(goal.x,goal.y,goal.r*1.25,0,7);X.fill();
+  X.fillStyle='#1b0f07';X.beginPath();X.arc(goal.x,goal.y,goal.r,0,7);X.fill();
+  X.fillStyle='#5a3418';for(const w of walls)X.fillRect(w.x,w.y,w.w,w.h);
+  X.fillStyle='rgba(0,0,0,.3)';X.beginPath();X.arc(ball.x+2,ball.y+3,ball.r,0,7);X.fill();
+  const gr=X.createRadialGradient(ball.x-ball.r*.4,ball.y-ball.r*.4,ball.r*.1,ball.x,ball.y,ball.r);
+  gr.addColorStop(0,'#fff');gr.addColorStop(.4,'#c9d1da');gr.addColorStop(1,'#5d6673');
+  X.fillStyle=gr;X.beginPath();X.arc(ball.x,ball.y,ball.r,0,7);X.fill();
+  if(!useTilt&&drag){X.strokeStyle='rgba(255,255,255,.5)';X.lineWidth=3;X.beginPath();X.arc(drag.x,drag.y,50,0,7);X.stroke();
+    X.fillStyle='rgba(255,255,255,.5)';X.beginPath();X.arc(drag.x+touchVec.x*50,drag.y+touchVec.y*50,16,0,7);X.fill()}}
+
+function loop(now){
+  if(!running)return;
+  const dt=Math.min(.033,(now-last)/1000);last=now;
+  step(dt);if(running)$('time').textContent=((now-t0)/1000).toFixed(2);draw();requestAnimationFrame(loop)}
+
+function win(){
+  running=false;const s=(performance.now()-t0)/1000;
+  const me={n:$('nick').value.trim()||'名無し',t:s,id:Date.now()};
+  rank.push(me);rank.sort((a,b)=>a.t-b.t);rank=rank.slice(0,10);
+  try{localStorage.setItem('tiltMazeRank',JSON.stringify(rank))}catch(e){}
+  const pos=rank.findIndex(x=>x.id===me.id),nb=pos===0;best=rank[0].t;
+  showBest();$('time').textContent=s.toFixed(2);
+  $('res').innerHTML=`タイム <b style="font-size:32px">${s.toFixed(2)}</b> 秒<br>`+(nb?'ベスト更新！':pos>=0?`${pos+1}位にランクイン`:'ランク外…');
+  $('rank').innerHTML=rank.map((x,i)=>`<li class="${x.id===me.id?'me':''}"><span>${i+1}. ${esc(x.n)}</span><span>${x.t.toFixed(2)}秒</span></li>`).join('');
+  $('clear').classList.add('on')}
+
+function play(newMaze){
+  $('start').classList.remove('on');$('clear').classList.remove('on');
+  reset(newMaze);base=null;running=true;t0=last=performance.now();requestAnimationFrame(loop)}
+
+addEventListener('deviceorientation',e=>{
+  if(e.beta==null)return;useTilt=true;
+  if(!base)base={b:e.beta,g:e.gamma}; // スタート時の持ち方を水平とみなす
+  const k=v=>Math.max(-1,Math.min(1,v/30));
+  tilt.x=k(e.gamma-base.g);tilt.y=k(e.beta-base.b)});
+
+async function askTilt(){
+  const D=window.DeviceOrientationEvent;
+  if(D&&typeof D.requestPermission==='function'){try{await D.requestPermission()}catch(e){}}}
+
+$('go').onclick=async()=>{try{localStorage.setItem('tiltMazeNick',$('nick').value.trim())}catch(e){}await askTilt();play(false);
+  setTimeout(()=>{if(!useTilt)$('mode').textContent='傾きセンサーが使えないので指ドラッグ操作です'},800)};
+$('again').onclick=()=>play(true);
+$('retry').onclick=()=>play(true);
+
+// 指ドラッグ操作（センサーが無い時）：押した所からずらした方向に転がる
+C.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};touchVec={x:0,y:0}});
+addEventListener('pointermove',e=>{if(!drag)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y,d=Math.hypot(dx,dy),m=Math.min(1,d/50);
+  touchVec=d?{x:dx/d*m,y:dy/d*m}:{x:0,y:0}});
+addEventListener('pointerup',()=>{drag=null;touchVec={x:0,y:0}});
+addEventListener('pointercancel',()=>{drag=null;touchVec={x:0,y:0}});
+addEventListener('resize',()=>{if(!M)return;const fx=(ball.x-ox)/cell,fy=(ball.y-oy)/cell;layout();build();ball.r=cell*.26;ball.x=ox+fx*cell;ball.y=oy+fy*cell;draw()});
+
+if(!(window.DeviceOrientationEvent))$('mode').textContent='この環境では指ドラッグで遊べます';
+reset(true);
+}
+</script>
+</body>
+</html>

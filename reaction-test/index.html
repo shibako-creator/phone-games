@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="反射神経">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>反射神経テスト</title>
+<meta name="claude:search" content="スマホ向けの反射神経ミニゲーム集。色が赤から緑に変わった瞬間にタップして反応速度をミリ秒で測るモードと、4x4のパネルのうち光ったものを30秒間でいくつ押せるか競うライトボードモードがある。ライトボードはニックネームを入れて遊び、終了後に得点と端末内のランキングが出る。フライング判定とベスト記録つき。リアクションタイムテスト、アスリートの反応トレーニング風。">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:"M PLUS 1p",system-ui,sans-serif;color:#fff;background:#1d2a5c;overflow:hidden;
+ -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+ padding:calc(env(safe-area-inset-top) + 56px) 20px calc(env(safe-area-inset-bottom) + 24px);transition:background .08s}
+.scr.on{display:flex}
+.top{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.back{font:inherit;color:#fff;background:rgba(255,255,255,.15);border:0;border-radius:22px;padding:0 16px;height:44px}
+.big{font-size:clamp(44px,15vw,80px);font-weight:800;line-height:1.05}
+.sub{margin-top:18px;font-size:18px;opacity:.9;line-height:1.5}
+.menu{display:grid;gap:16px;width:min(100%,360px);margin-top:36px}
+.menu button{font:800 22px "M PLUS 1p",sans-serif;color:#1d2a5c;background:#fff;border:0;border-radius:18px;padding:22px 16px}
+.menu small{display:block;font-weight:500;font-size:14px;opacity:.7;margin-top:4px}
+.wait{background:#d7263d}.go{background:#1fbf5b}.early{background:#f29e1a}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(100%,420px);aspect-ratio:1;margin:18px 0}
+.p{border-radius:14px;background:#2c3c7a;transition:background .05s}
+.p.lit{background:#ffe14d;box-shadow:0 0 24px #ffe14d}
+.p.miss{background:#d7263d}
+#lbHud{font-size:20px;display:flex;gap:28px}
+#lbHud b{font-size:40px;font-weight:800;display:block;line-height:1}
+.ov{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+ background:#1d2a5c;padding:calc(env(safe-area-inset-top) + 64px) 24px calc(env(safe-area-inset-bottom) + 24px);overflow-y:auto}
+.ov.on{display:flex}
+.ov h2{font-size:28px;font-weight:800}
+#nick{font:500 18px "M PLUS 1p",sans-serif;width:min(100%,320px);padding:14px 16px;border-radius:14px;border:0;text-align:center;-webkit-user-select:text;user-select:text}
+.btn{font:800 20px "M PLUS 1p",sans-serif;color:#1d2a5c;background:#ffe14d;border:0;border-radius:16px;padding:16px 28px;min-width:200px}
+.btn.alt{background:rgba(255,255,255,.15);color:#fff}
+#score{font-size:72px;font-weight:800;line-height:1}
+#rank{list-style:none;padding:0;width:min(100%,340px);font-size:17px}
+#rank li{display:flex;gap:12px;padding:8px 12px;border-radius:10px}
+#rank li:nth-child(odd){background:rgba(255,255,255,.07)}
+#rank li.me{background:#ffe14d;color:#1d2a5c;font-weight:800}
+#rank .r{width:2em;opacity:.7}#rank .n{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+
+<div class="scr on" id="home">
+ <div class="big">反射神経<br>テスト</div>
+ <div class="menu">
+  <button id="goRt">反応速度<small>緑になったら即タップ</small></button>
+  <button id="goLb">ライトボード<small>30秒で光ったパネルを何回押せるか</small></button>
+ </div>
+</div>
+
+<div class="scr" id="rt">
+ <div class="top"><button class="back">◀ メニュー</button><span id="rtBest"></span></div>
+ <div class="big" id="rtBig"></div>
+ <div class="sub" id="rtSub"></div>
+</div>
+
+<div class="scr" id="lb">
+ <div class="top"><button class="back">◀ メニュー</button><span id="lbBest"></span></div>
+ <div id="lbHud"><div>のこり<b id="lbTime">30.0</b></div><div>ヒット<b id="lbHit">0</b></div></div>
+ <div id="grid"></div>
+ <div class="sub" id="lbSub">光ったパネルをタップでスタート</div>
+ <div class="ov" id="lbStart">
+  <h2>ニックネーム</h2>
+  <input id="nick" maxlength="12" placeholder="なまえを入力" autocomplete="off">
+  <button class="btn" id="lbGo">スタート</button>
+  <button class="btn alt" id="lbBack">メニューへ</button>
+ </div>
+ <div class="ov" id="lbEnd">
+  <div><span id="lbName"></span> の得点</div>
+  <div id="score">0</div>
+  <div id="lbMsg"></div>
+  <h2>ランキング</h2>
+  <ol id="rank"></ol>
+  <button class="btn" id="lbAgain">もう一回</button>
+  <button class="btn alt" id="lbHome">メニューへ</button>
+ </div>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const load=k=>{try{return +localStorage.getItem(k)||null}catch(e){return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const show=id=>{document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))};
+document.querySelectorAll('.back').forEach(b=>b.addEventListener('pointerdown',e=>{e.stopPropagation();rtStop();lbStop();show('home')}));
+
+/* ---- 反応速度 ---- */
+const rt=$('rt');let rs='idle',timer=0,t0=0,rBest=load('rt-best');
+const rtShowBest=()=>$('rtBest').textContent='ベスト: '+(rBest?rBest+' ms':'--');
+const rset=(cls,b,s)=>{rt.className='scr on '+cls;$('rtBig').innerHTML=b;$('rtSub').textContent=s};
+function rtStop(){clearTimeout(timer);rs='idle'}
+function rtStart(){
+ rs='wait';rset('wait','まだ…','緑になったらタップ！');
+ timer=setTimeout(()=>{rs='go';t0=performance.now();rset('go','今だ！','')},1500+Math.random()*3000);
+}
+$('goRt').addEventListener('click',()=>{show('rt');rtShowBest();rs='idle';rset('','準備OK？','タップでスタート')});
+rt.addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ if(rs==='wait'){clearTimeout(timer);rs='end';rset('early','フライング！','タップでもう一回');return}
+ if(rs==='go'){
+  const ms=Math.round(performance.now()-t0);let msg='タップでもう一回';
+  if(!rBest||ms<rBest){rBest=ms;save('rt-best',ms);rtShowBest();msg='ベスト更新！ '+msg}
+  rs='end';rset('',ms+'<small style="font-size:.4em"> ms</small>',msg);return}
+ rtStart();
+});
+
+/* ---- ライトボード ---- */
+const N=16,DUR=30000,grid=$('grid');
+grid.innerHTML=Array.from({length:N},(_,i)=>`<div class="p" data-i="${i}"></div>`).join('');
+const ps=[...grid.children];
+let ls='idle',lit=-1,hits=0,end=0,raf=0,name='';
+let rank=[];try{rank=JSON.parse(localStorage.getItem('lb-rank'))||[]}catch(e){}
+const old=load('lb-best');if(old&&!rank.length)rank=[{n:'(以前の記録)',s:old}];
+const lbShowBest=()=>$('lbBest').textContent='ベスト: '+(rank[0]?rank[0].s:'--');
+try{$('nick').value=localStorage.getItem('lb-nick')||''}catch(e){}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function light(){
+ if(lit>=0)ps[lit].classList.remove('lit');
+ let n;do n=Math.floor(Math.random()*N);while(n===lit);
+ lit=n;ps[n].classList.add('lit');
+}
+function tick(){
+ const left=Math.max(0,end-performance.now());
+ $('lbTime').textContent=(left/1000).toFixed(1);
+ if(left<=0)return lbFinish();
+ raf=requestAnimationFrame(tick);
+}
+function lbFinish(){
+ ls='done';if(lit>=0)ps[lit].classList.remove('lit');lit=-1;
+ const me={n:name,s:hits,t:Date.now()},top=rank[0]?.s??-1;
+ rank.push(me);rank.sort((x,y)=>y.s-x.s||x.t-y.t);rank=rank.slice(0,10);
+ try{localStorage.setItem('lb-rank',JSON.stringify(rank))}catch(e){}
+ const pos=rank.indexOf(me);
+ $('lbName').textContent=name;$('score').textContent=hits;
+ $('lbMsg').textContent=hits>top?'🏆 ベスト更新！':pos>=0?`${pos+1}位にランクイン！`:'ランク外…';
+ $('rank').innerHTML=rank.map((r,i)=>`<li class="${r===me?'me':''}"><span class="r">${i+1}</span><span class="n">${esc(r.n)}</span><b>${r.s}</b></li>`).join('');
+ lbShowBest();
+ setTimeout(()=>$('lbEnd').classList.add('on'),600);
+}
+function lbStop(){cancelAnimationFrame(raf);ls='idle'}
+function lbReset(){lbStop();hits=0;$('lbHit').textContent=0;$('lbTime').textContent=(DUR/1000).toFixed(1);$('lbSub').textContent='光ったパネルをタップでスタート';light()}
+function lbOpen(){show('lb');lbShowBest();lbStop();if(lit>=0)ps[lit].classList.remove('lit');lit=-1;$('lbEnd').classList.remove('on');$('lbStart').classList.add('on')}
+$('goLb').addEventListener('click',lbOpen);
+$('lbGo').addEventListener('click',()=>{
+ name=$('nick').value.trim()||'ななしさん';try{localStorage.setItem('lb-nick',name)}catch(e){}
+ $('nick').blur();$('lbStart').classList.remove('on');lbReset();
+});
+$('nick').addEventListener('keydown',e=>{if(e.key==='Enter')$('lbGo').click()});
+$('lbBack').addEventListener('click',()=>{$('lbStart').classList.remove('on');show('home')});
+$('lbAgain').addEventListener('click',lbOpen);
+$('lbHome').addEventListener('click',()=>{$('lbEnd').classList.remove('on');show('home')});
+grid.addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ const p=e.target.closest('.p');if(!p||ls==='done')return;
+ const i=+p.dataset.i;
+ if(i!==lit){if(ls==='play'){p.classList.add('miss');setTimeout(()=>p.classList.remove('miss'),150)}return}
+ if(ls==='idle'){ls='play';hits=0;end=performance.now()+DUR;$('lbSub').textContent='';tick()}
+ hits++;$('lbHit').textContent=hits;light();
+});
+}
+</script>
+</body>
+</html>
