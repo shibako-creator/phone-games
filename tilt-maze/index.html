@@ -29,6 +29,8 @@ canvas{position:fixed;left:0;top:0;touch-action:none}
 .ov p{font-size:17px;line-height:1.6;opacity:.9}
 .ov button{font:800 22px "M PLUS 1p",sans-serif;color:#2b1a10;background:#ffcf4a;border:0;border-radius:18px;padding:18px 40px;min-width:240px}
 #mode{font-size:14px;opacity:.7}
+.ov button.sub{background:rgba(255,255,255,.15);color:#fff;font-size:18px;padding:14px 32px}
+#home{color:#fff;opacity:.8;font-size:16px;padding:12px}
 #nick{font:500 18px "M PLUS 1p",sans-serif;width:min(100%,280px);padding:14px 16px;border-radius:14px;border:0;text-align:center}
 #rank{list-style:none;padding:0;width:min(100%,320px);font-size:17px;max-height:40vh;overflow-y:auto}
 #rank li{display:flex;justify-content:space-between;gap:12px;padding:7px 12px;border-radius:10px}
@@ -40,8 +42,8 @@ canvas{position:fixed;left:0;top:0;touch-action:none}
 <body>
 <div id="hud"><div><div id="time">0.00</div><div id="best">ベスト --</div></div><button id="retry">新しい迷路</button></div>
 <canvas id="c"></canvas>
-<div class="ov on" id="start"><h1>傾き迷路</h1><p>iPhoneを傾けてボールを転がし<br>光るゴールまで運ぼう</p><input id="nick" maxlength="12" placeholder="ニックネーム"><button id="go">スタート</button><div id="mode"></div></div>
-<div class="ov" id="clear"><h1>ゴール！</h1><p id="res"></p><ol id="rank"></ol><button id="again">もう一回</button></div>
+<div class="ov on" id="start"><h1>傾き迷路</h1><p>iPhoneを傾けてボールを転がし<br>光るゴールまで運ぼう</p><input id="nick" maxlength="12" placeholder="ニックネーム"><button id="go">スタート</button><div id="mode"></div><a id="home" href="../">← ゲーム一覧</a></div>
+<div class="ov" id="clear"><h1>ゴール！</h1><p id="res"></p><ol id="rank"></ol><button id="again">もう一回</button><button id="menu" class="sub">メニューにもどる</button></div>
 <script>
 {
 const C=document.getElementById('c'),X=C.getContext('2d'),$=id=>document.getElementById(id);
@@ -152,6 +154,7 @@ async function askTilt(){
 $('go').onclick=async()=>{try{localStorage.setItem('tiltMazeNick',$('nick').value.trim())}catch(e){}await askTilt();play(false);
   setTimeout(()=>{if(!useTilt)$('mode').textContent='傾きセンサーが使えないので指ドラッグ操作です'},800)};
 $('again').onclick=()=>play(true);
+$('menu').onclick=()=>{running=false;$('clear').classList.remove('on');$('mode').textContent='';reset(true);$('start').classList.add('on')};
 $('retry').onclick=()=>play(true);
 
 // 指ドラッグ操作（センサーが無い時）：押した所からずらした方向に転がる
