@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="なに食べる">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>今日なに食べる？ルーレット</title>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:"M PLUS 1p",system-ui,sans-serif;background:#fff4e0;color:#3a1f0d;min-height:100vh;
+ padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);-webkit-tap-highlight-color:transparent}
+h1{font-size:26px;font-weight:800;margin-bottom:10px}
+h2{font-size:16px;font-weight:800;margin:20px 0 8px}
+.wrap{position:relative;width:min(92vw,400px);aspect-ratio:1;margin:6px auto 0}
+canvas{width:100%;height:100%;display:block}
+.pin{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;
+ border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #e8402a;filter:drop-shadow(0 2px 2px #0004)}
+#result{text-align:center;font-size:30px;font-weight:800;min-height:44px;margin-top:12px}
+#note{text-align:center;font-size:13px;opacity:.7;min-height:18px}
+input,button,select{font:inherit;font-size:17px;border-radius:12px;border:0}
+button{padding:12px 14px;background:#ff8a3d;color:#fff;font-weight:800}
+button:disabled{opacity:.4}
+.big{display:block;width:100%;font-size:24px;padding:16px;margin-top:10px;background:#e8402a}
+#eat{background:#2bb673;display:none}
+.row{display:flex;gap:8px}
+.row input{flex:1;padding:12px;background:#fff}
+ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+li{background:#fff;border-radius:999px;padding:7px 8px 7px 14px;font-size:16px;display:flex;align-items:center;gap:6px}
+li.off{opacity:.45}
+li small{font-size:11px}
+li b{background:#f0e2cc;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-size:14px;color:#3a1f0d}
+.set{font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.set select{padding:6px 8px;background:#fff}
+#hist{font-size:14px;line-height:1.8;opacity:.85}
+a.back{display:inline-block;margin-top:22px;color:inherit;font-size:14px}
+</style>
+</head>
+<body>
+<h1>今日なに食べる？</h1>
+<div class="wrap"><canvas id="cv" width="800" height="800"></canvas><div class="pin"></div></div>
+<div id="result"></div>
+<div id="note"></div>
+<button class="big" id="spin">ルーレットを回す</button>
+<button class="big" id="eat">これに決定！</button>
+
+<h2>候補</h2>
+<div class="row"><input id="name" placeholder="例: ラーメン" maxlength="12"><button id="add">追加</button></div>
+<ul id="list" style="margin-top:10px"></ul>
+
+<h2>設定</h2>
+<div class="set">最近食べたものは
+ <select id="days"><option value="0">避けない</option><option value="1">1日</option><option value="2">2日</option><option value="3">3日</option><option value="7">1週間</option></select>
+ ルーレットから外す</div>
+
+<h2>食べた記録</h2>
+<div id="hist"></div>
+<a class="back" href="../">← 一覧へ</a>
+
+<script>
+const K='lunchRoulette';
+const DEF=['ラーメン','カレー','寿司','牛丼','パスタ','ハンバーガー','うどん','焼肉','餃子','オムライス'];
+let S=JSON.parse(localStorage.getItem(K)||'null')||{foods:DEF,hist:[],days:2};
+const save=()=>localStorage.setItem(K,JSON.stringify(S));
+const COLORS=['#ff8a3d','#ffc93d','#2bb673','#3aa0e8','#a76ce8','#e8402a','#ff6fa8','#1fc8c0'];
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let rot=0,spinning=false,picked=null;
+
+const dayKey=d=>{d=new Date(d);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const daysAgo=t=>{const a=new Date(t);a.setHours(0,0,0,0);const b=new Date();b.setHours(0,0,0,0);return Math.round((b-a)/864e5)};
+// 直近N日以内に食べたもの（今日含む）
+function recent(){const m={};if(!S.days)return m;
+ for(const h of S.hist){const d=daysAgo(h.t);if(d<=S.days&&!(h.f in m))m[h.f]=d}return m}
+function pool(){const r=recent();let p=S.foods.filter(f=>!(f in r));return p.length?p:S.foods.slice()}
+
+function draw(){
+ const p=pool(),n=p.length,c=400,R=390;ctx.clearRect(0,0,800,800);
+ if(!n){ctx.fillStyle='#ddd';ctx.beginPath();ctx.arc(c,c,R,0,7);ctx.fill();return}
+ const a=2*Math.PI/n;
+ for(let i=0;i<n;i++){
+  const s=rot+i*a-Math.PI/2;
+  ctx.fillStyle=COLORS[(n%COLORS.length===1&&i===n-1)?2:i%COLORS.length];
+  ctx.beginPath();ctx.moveTo(c,c);ctx.arc(c,c,R,s,s+a);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();
+  ctx.save();ctx.translate(c,c);ctx.rotate(s+a/2);ctx.fillStyle='#fff';
+  const fs=Math.max(22,Math.min(46,Math.floor(560/Math.max(n,6))));
+  ctx.font=`800 ${fs}px "M PLUS 1p",sans-serif`;ctx.textAlign='right';ctx.textBaseline='middle';
+  ctx.shadowColor='#0005';ctx.shadowBlur=4;ctx.fillText(p[i],R-24,0);ctx.restore();
+ }
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(c,c,46,0,7);ctx.fill();
+}
+
+let ac;function tick(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+ const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=900;g.gain.setValueAtTime(.15,ac.currentTime);
+ g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.05);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.05)}catch(e){}}
+function fanfare(){if(!ac)return;[523,659,784,1047].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.12;
+ o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.3)})}
+
+$('spin').onclick=()=>{
+ const p=pool();if(spinning||!p.length)return;
+ if(!ac){tick()}
+ spinning=true;$('spin').disabled=true;$('eat').style.display='none';$('result').textContent='';$('note').textContent='';
+ const n=p.length,a=2*Math.PI/n,idx=Math.floor(Math.random()*n);
+ // idx番目の中央がピン（上）に来る回転量
+ let target=-(idx*a+a/2)+(Math.random()-.5)*a*.7;
+ const start=rot;let end=target;while(end<start+Math.PI*2*6)end+=Math.PI*2;
+ const T=4200,t0=performance.now();let last=-1;
+ (function step(now){
+  const k=Math.min(1,(now-t0)/T),e=1-Math.pow(1-k,4);rot=start+(end-start)*e;draw();
+  const seg=Math.floor(((-rot%(2*Math.PI))+4*Math.PI)%(2*Math.PI)/a);if(seg!==last){last=seg;tick()}
+  if(k<1)requestAnimationFrame(step);else{
+   rot%=2*Math.PI;spinning=false;$('spin').disabled=false;picked=p[idx];
+   $('result').textContent='🍽 '+picked+'！';fanfare();if(navigator.vibrate)navigator.vibrate(80);
+   $('eat').style.display='block';$('spin').textContent='もう一回';
+  }
+ })(t0);
+};
+$('eat').onclick=()=>{if(!picked)return;S.hist.unshift({f:picked,t:Date.now()});S.hist=S.hist.slice(0,60);save();
+ $('note').textContent=picked+' を記録しました。いただきます！';$('eat').style.display='none';$('spin').textContent='ルーレットを回す';render()};
+
+$('add').onclick=()=>{const v=$('name').value.trim();if(!v||S.foods.includes(v))return;S.foods.push(v);$('name').value='';save();render()};
+$('name').onkeydown=e=>{if(e.key==='Enter')$('add').click()};
+$('days').value=S.days;$('days').onchange=e=>{S.days=+e.target.value;save();render()};
+
+function render(){
+ const r=recent();
+ $('list').innerHTML='';
+ S.foods.forEach((f,i)=>{const li=document.createElement('li');if(f in r)li.className='off';
+  li.innerHTML=`<span></span>${f in r?`<small>${r[f]===0?'今日':r[f]+'日前'}</small>`:''}<b>×</b>`;
+  li.firstChild.textContent=f;
+  li.querySelector('b').onclick=()=>{S.foods.splice(i,1);save();render()};$('list').appendChild(li)});
+ const all=S.foods.length&&S.foods.every(f=>f in r);
+ $('note').textContent=all?'全部最近食べたので、全候補から選びます':$('note').textContent;
+ $('hist').innerHTML=S.hist.length?S.hist.slice(0,10).map(h=>{const d=new Date(h.t);return `${d.getMonth()+1}/${d.getDate()}　${h.f.replace(/</g,'&lt;')}`}).join('<br>'):'まだありません';
+ $('spin').disabled=!S.foods.length;draw();
+}
+document.fonts&&document.fonts.ready.then(draw);
+render();
+</script>
+</body>
+</html>
