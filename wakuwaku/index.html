@@ -14,130 +14,156 @@
 <style>
 *{box-sizing:border-box;margin:0}
 body{font-family:"M PLUS 1p",system-ui,sans-serif;background:#2d1b4e;color:#fff;min-height:100vh;-webkit-tap-highlight-color:transparent;
- padding:calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 110px)}
-h1{font-size:28px;font-weight:800}
-.lead{font-size:13px;opacity:.75;margin:4px 0 14px;line-height:1.5}
-.p{background:#fff;color:#2b1a10;border-radius:18px;padding:12px;margin-bottom:12px;border:4px solid transparent}
-.p.me{border-color:#ffcf4a}
-.ph{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.ph .dot{width:14px;height:14px;border-radius:50%}
-.ph input{flex:1;font:800 18px "M PLUS 1p",sans-serif;border:0;border-bottom:2px dashed #ccc;padding:4px 0;min-width:0;background:none}
-.ph .cnt{font-size:13px;opacity:.6}
-.sel{display:flex;flex-wrap:wrap;gap:6px;min-height:36px}
-.sel .none{font-size:13px;opacity:.5;align-self:center}
-.chip{font:800 14px "M PLUS 1p",sans-serif;border:0;border-radius:16px;padding:7px 11px;background:#f1ecfa;color:#2d1b4e}
-.chip.on{background:#7b4dd6;color:#fff}
-.chip.share::after{content:"★";margin-left:3px;color:#e8a400}
-.chip.on.share::after{color:#ffcf4a}
-.chip.bad{background:#e0314b!important;color:#fff;animation:sh .4s}
-@keyframes sh{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
-.edit{font:500 13px "M PLUS 1p",sans-serif;margin-top:8px;color:#7b4dd6;background:none;border:0;padding:4px 0}
-.pick{display:none;margin-top:8px;padding-top:8px;border-top:1px solid #eee}
-.p.open .pick{display:block}
-.grp{font-size:12px;opacity:.6;margin:8px 0 4px}
-.pick .chips{display:flex;flex-wrap:wrap;gap:6px}
-.status{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);background:#1a0f30;box-shadow:0 -4px 16px rgba(0,0,0,.4)}
-.msg{font-weight:800;font-size:16px;margin-bottom:8px}
+ padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 120px)}
+h1{font-size:26px;font-weight:800}
+.tabs{display:flex;gap:6px;margin:10px 0 12px}
+.tabs button{flex:1;font:800 15px "M PLUS 1p",sans-serif;border:0;border-radius:12px;padding:10px;background:rgba(255,255,255,.12);color:#fff}
+.tabs button.on{background:#ffcf4a;color:#2b1a10}
+.card{background:#fff;color:#2b1a10;border-radius:16px;padding:12px;margin-bottom:10px}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+input,select{font:800 16px "M PLUS 1p",sans-serif;border:0;border-bottom:2px dashed #ccc;padding:4px 0;background:none;color:inherit;min-width:0}
+.hd input{flex:1}
+.row{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.lab{font-size:12px;opacity:.6;width:34px;flex:none}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button,.chip{font:800 13px "M PLUS 1p",sans-serif;border:0;border-radius:14px;padding:6px 10px;background:#f1ecfa;color:#2d1b4e}
+.seg button.on{background:#7b4dd6;color:#fff}
+.row input.race{width:120px}
+.saved{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.saved .chip{white-space:nowrap}
+.sub{font-size:12px;opacity:.6}
+.slot{display:flex;gap:6px;align-items:center;margin-top:6px;padding:6px 8px;border-radius:12px;background:#f7f4fc}
+.slot select.f{flex:1}
+.slot select.g{width:80px;font-size:14px}
+.slot.bad{background:#ffe0e5}
+.slot.ok{background:#e3f9ea}
+.why{font-size:11px;margin:-2px 0 0 8px;color:#c0233a}
+.why.good{color:#178a45}
+.status{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:#1a0f30;box-shadow:0 -4px 16px rgba(0,0,0,.4)}
+.msg{font-weight:800;font-size:14px;margin-bottom:8px;max-height:60px;overflow:auto}
 .msg.ng{color:#ff6b81}.msg.ok{color:#7cf0a0}
 .btns{display:flex;gap:8px}
 .btns button{flex:1;font:800 15px "M PLUS 1p",sans-serif;border:0;border-radius:14px;padding:12px 6px;background:#ffcf4a;color:#2b1a10}
-.btns button.sub{background:rgba(255,255,255,.15);color:#fff}
-.note{font-size:12px;opacity:.6;line-height:1.6;margin-top:6px}
+.btns button.gray{background:rgba(255,255,255,.15);color:#fff}
+.note{font-size:12px;opacity:.65;line-height:1.6;margin-top:8px}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 16px);transform:translateX(-50%);background:#fff;color:#2b1a10;font-weight:800;padding:10px 18px;border-radius:20px;white-space:nowrap;z-index:9;opacity:0;transition:.3s;pointer-events:none}
 .toast.on{opacity:1}
 </style>
 </head>
 <body>
 <h1>わくわくの実 分担表</h1>
-<p class="lead">各自付ける実をタップ。★の実はマルチで1人分しか効かないので、かぶると赤くなります。決まったらLINEで共有。</p>
-<div id="list"></div>
-<button class="edit" id="addP" style="color:#ffcf4a;font-size:15px">＋ プレイヤーを追加</button>
-<p class="note">★＝同じ実を複数人が付けても一番高い等級の1つしか効かない実（将命削り・兵命削り・ハート強化など）。<br>「共有」で今の分担がURLに入るので、友達はそのリンクを開けば同じ表を見て直せます。</p>
+<div class="tabs"><button data-tab="0">① キャラ登録</button><button data-tab="1">② 実を設定</button></div>
+<div id="main"></div>
+<datalist id="races"></datalist>
 <div class="status">
  <div class="msg" id="msg"></div>
- <div class="btns">
-  <button class="sub" id="auto">かぶり自動解消</button>
-  <button id="share">LINEで共有</button>
- </div>
+ <div class="btns" id="btns"></div>
 </div>
 <div class="toast" id="toast"></div>
 <script>
-// share:true = マルチで重複しない（1人分だけ有効）
-const FRUITS=[
- ["全体に効く（★かぶり注意）",[
-  ["将命削り",1],["兵命削り",1],["ハート強化",1],["スピクリ",1],["荒稼ぎ",1],["スコア稼ぎ",1],["Sランク",1],["学び",1]]],
- ["キャラ自身に効く（かぶってOK）",[
-  ["熱き友撃",0],["速必殺",0],["ケガ減り",0],["毒がまん",0],["ちび癒し",0],["一撃失心",0]]],
- ["加撃系（かぶってOK）",[
-  ["同族加撃",0],["同族加命撃",0],["同族加撃速",0],["撃種加撃",0],["撃種加命撃",0],["撃種加撃速",0],["戦型加撃",0],["戦型加命撃",0],["戦型加撃速",0]]]
-];
-const SHARE={};FRUITS.forEach(g=>g[1].forEach(([n,s])=>SHARE[n]=!!s));
+const RACES=["神","魔族","亜人","ドラゴン","獣","鉱物","魔人","ロボット","妖精","魔王","幻獣","幻妖","聖騎士","サムライ","神獣","闘神","アクシス","コスモ","ユニオン","ユニバース","聖域の狩人"];
+const KIND=["反射","貫通"], STYLE=["バランス","パワー","スピード","砲撃"];
+const GRADES=["特級","特級M","特級L","特級EL"];
+const STATS=["加撃","加速","加命","加撃速","加速命","加命撃"];
+// type: bond=条件が合う味方に効く(attr), team=全体1つ分, self=付けたキャラだけ, stack=重複OK
+const FAM=[["同族","race"],["撃種","kind"],["戦型","style"]];
+const FRUITS={};
+FAM.forEach(([f,a])=>STATS.forEach(s=>FRUITS[f+s]={t:"bond",a,g:f+"の絆"}));
+["将命削り","兵命削り","ハート強化","スピクリ","荒稼ぎ","スコア稼ぎ","Sランク","学び"].forEach(n=>FRUITS[n]={t:"team",g:"全体に効く"});
+["熱き友撃","速必殺","ケガ減り","毒がまん","ちび癒し"].forEach(n=>FRUITS[n]={t:"self",g:"付けたキャラだけ"});
+FRUITS["一撃失心"]={t:"stack",g:"付けたキャラだけ"};
+const GROUPS=[...new Set(Object.values(FRUITS).map(x=>x.g))];
 const COLORS=["#e0314b","#2f7de1","#1fbf5b","#e8a400"];
-const KEY="wakuwaku-v1";
-let st=load();
+const KEY="wakuwaku-v2",SKEY="wakuwaku-chars";
+const blank=i=>({p:"プレイヤー"+i,c:"",race:"",kind:"",style:"",n:3,f:[]});
+let st=load(),saved=JSON.parse(localStorage.getItem(SKEY)||"[]"),tab=st.ch.every(c=>c.c)?1:0;
 
 function load(){
- if(location.hash.length>1){try{const s=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))));if(s.p)return s}catch(e){}}
- try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)return s}catch(e){}
- return {p:[1,2,3,4].map(i=>({n:"プレイヤー"+i,f:[]}))};
+ if(location.hash.length>1){try{const s=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))));if(s.ch)return s}catch(e){}}
+ try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.ch)return s}catch(e){}
+ return {ch:[1,2,3,4].map(blank)};
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(st))}
-function dupes(){ // 実名 -> 付けてる人数
- const c={};st.p.forEach(p=>p.f.forEach(f=>{if(SHARE[f])c[f]=(c[f]||0)+1}));
- return Object.keys(c).filter(k=>c[k]>1);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const attr=(c,a)=>a==="style"?c.style:c[a];
+
+// 判定: 各実について {ok, why}
+function judge(){
+ const res=st.ch.map(c=>c.f.map(()=>null));
+ const items=[];st.ch.forEach((c,i)=>c.f.forEach((x,j)=>{if(x&&x.n)items.push({i,j,n:x.n,g:GRADES.indexOf(x.g)})}));
+ items.forEach(it=>{
+  const F=FRUITS[it.n],me=st.ch[it.i];
+  if(F.t==="self"||F.t==="stack"){res[it.i][it.j]={ok:1,why:F.t==="stack"?"重複OK":""};return}
+  let rivals;
+  if(F.t==="team")rivals=items.filter(o=>o!==it&&o.n===it.n);
+  else{const v=attr(me,F.a);
+   if(!v){res[it.i][it.j]={ok:1,why:"キャラの"+({race:"種族",kind:"撃種",style:"戦型"}[F.a])+"が未入力"};return}
+   rivals=items.filter(o=>o!==it&&o.n===it.n&&attr(st.ch[o.i],F.a)===v);}
+  // 一番高い等級（同じなら先の人）だけ有効
+  const better=rivals.find(o=>o.g>it.g||(o.g===it.g&&(o.i<it.i)));
+  let eff="";
+  if(F.t==="bond"){const v=attr(me,F.a);eff="効く: "+st.ch.filter(c=>attr(c,F.a)===v).map(c=>c.p).join("・")}
+  res[it.i][it.j]=better?{ok:0,why:"ムダ！ "+st.ch[better.i].p+"の"+(GRADES[better.g]||"")+it.n+"が優先"}:{ok:1,why:eff+(rivals.length?"（かぶりあり・こっちが優先）":"")};
+ });
+ return res;
 }
-const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let open=-1;
+
 function render(){
- const d=dupes(),L=document.getElementById("list");
- L.innerHTML=st.p.map((p,i)=>`
- <div class="p ${open===i?"open":""}">
-  <div class="ph"><span class="dot" style="background:${COLORS[i%4]}"></span>
-   <input value="${esc(p.n)}" data-i="${i}" maxlength="12">
-   <span class="cnt">${p.f.length}個</span></div>
-  <div class="sel">${p.f.length?p.f.map(f=>`<button class="chip on ${SHARE[f]?"share":""} ${d.includes(f)?"bad":""}" data-i="${i}" data-f="${f}">${f}</button>`).join(""):'<span class="none">まだ選んでない</span>'}</div>
-  <button class="edit" data-open="${i}">${open===i?"▲ 閉じる":"▼ 実を選ぶ"}</button>
-  ${st.p.length>1&&open===i?`<button class="edit" data-del="${i}" style="color:#e0314b;margin-left:12px">この人を消す</button>`:""}
-  <div class="pick">${FRUITS.map(([g,fs])=>`<div class="grp">${g}</div><div class="chips">${fs.map(([n])=>{
-    const others=SHARE[n]&&st.p.some((q,j)=>j!==i&&q.f.includes(n));
-    return `<button class="chip ${p.f.includes(n)?"on":""} ${SHARE[n]?"share":""} ${p.f.includes(n)&&d.includes(n)?"bad":""}" data-i="${i}" data-f="${n}" style="${others&&!p.f.includes(n)?"opacity:.35":""}">${n}</button>`}).join("")}</div>`).join("")}</div>
- </div>`).join("");
- const m=document.getElementById("msg");
- if(d.length){m.className="msg ng";m.textContent="⚠ かぶり: "+d.map(f=>f+"（"+st.p.filter(p=>p.f.includes(f)).map(p=>p.n).join("・")+"）").join(" / ")}
- else{m.className="msg ok";m.textContent=st.p.some(p=>p.f.length)?"✓ かぶりなし！":"実を選んでください"}
- document.getElementById("addP").style.display=st.p.length<4?"":"none";
+ document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.tab===tab));
+ const M=document.getElementById("main");
+ if(tab===0){
+  M.innerHTML=(saved.length?`<div class="sub" style="color:#fff;margin-bottom:4px">前に使ったキャラ（タップで空いてる枠に入る）</div><div class="saved">${saved.map((s,k)=>`<button class="chip" data-saved="${k}">${esc(s.c)}</button>`).join("")}</div>`:"")+
+  st.ch.map((c,i)=>`<div class="card">
+   <div class="hd"><span class="dot" style="background:${COLORS[i]}"></span><input data-k="p" data-i="${i}" value="${esc(c.p)}" maxlength="10" style="font-size:14px;max-width:110px">
+    <input data-k="c" data-i="${i}" value="${esc(c.c)}" placeholder="キャラ名" maxlength="20"></div>
+   <div class="row"><span class="lab">種族</span><input class="race" list="races" data-k="race" data-i="${i}" value="${esc(c.race)}" placeholder="例: 神"></div>
+   <div class="row"><span class="lab">撃種</span><div class="seg">${KIND.map(k=>`<button class="${c.kind===k?"on":""}" data-set="kind" data-i="${i}" data-v="${k}">${k}</button>`).join("")}</div></div>
+   <div class="row"><span class="lab">戦型</span><div class="seg">${STYLE.map(k=>`<button class="${c.style===k?"on":""}" data-set="style" data-i="${i}" data-v="${k}">${k}</button>`).join("")}</div></div>
+   <div class="row"><span class="lab">実枠</span><div class="seg">${[2,3,4].map(k=>`<button class="${c.n===k?"on":""}" data-set="n" data-i="${i}" data-v="${k}">${k}個</button>`).join("")}</div>
+    <button class="chip" data-copy="${i}" style="margin-left:auto">↓下にコピー</button></div>
+  </div>`).join("")+`<p class="note">超バランス型などの超戦型は、元の戦型（バランス等）を選んでください。<br>同じキャラ4体なら「↓下にコピー」が便利です。</p>`;
+  document.getElementById("btns").innerHTML=`<button class="gray" id="reset">全部リセット</button><button data-tab="1">② 実を設定へ</button>`;
+ }else{
+  const J=judge();
+  M.innerHTML=st.ch.map((c,i)=>{while(c.f.length<c.n)c.f.push({n:"",g:"特級L"});
+   return `<div class="card"><div class="hd"><span class="dot" style="background:${COLORS[i]}"></span><b>${esc(c.p)}</b><span class="sub">${esc(c.c||"キャラ未登録")}　${esc([c.race,c.kind,c.style].filter(Boolean).join("/"))}</span></div>
+   ${c.f.slice(0,c.n).map((x,j)=>{const r=J[i][j];return `<div class="slot ${r?(r.ok?"ok":"bad"):""}">
+    <select class="f" data-fi="${i}" data-fj="${j}"><option value="">― 未選択 ―</option>${GROUPS.map(g=>`<optgroup label="${g}">${Object.keys(FRUITS).filter(n=>FRUITS[n].g===g).map(n=>`<option ${x.n===n?"selected":""}>${n}</option>`).join("")}</optgroup>`).join("")}</select>
+    <select class="g" data-gi="${i}" data-gj="${j}">${GRADES.map(g=>`<option ${x.g===g?"selected":""}>${g}</option>`).join("")}</select></div>
+    ${r&&r.why?`<div class="why ${r.ok?"good":""}">${esc(r.why)}</div>`:""}`}).join("")}</div>`}).join("")+
+  `<p class="note">同族・撃種・戦型の実は、付けたキャラと同じ種族/撃種/戦型の味方全員に効きます。同じ名前の実が同じ相手に効くと、一番高い等級の1つだけが有効（同じ等級なら上の人が優先）。<br>将命削り・兵命削りなど全体に効く実は、誰が付けても1つ分だけ。</p>`;
+  document.getElementById("btns").innerHTML=`<button class="gray" id="auto">ムダな実を外す</button><button id="share">LINEで共有</button>`;
+ }
+ const J=judge(),bad=[];J.forEach((r,i)=>r.forEach((x,j)=>{if(x&&!x.ok)bad.push(st.ch[i].p+"の"+st.ch[i].f[j].n)}));
+ const m=document.getElementById("msg"),any=st.ch.some(c=>c.f.some(x=>x.n));
+ if(bad.length){m.className="msg ng";m.textContent="⚠ ムダになる実: "+bad.join("、")}
+ else{m.className="msg ok";m.textContent=tab===0?"4体のキャラを登録してね":any?"✓ ムダなし！":"実を選んでください"}
  save();
 }
+function remember(c){if(!c.c)return;saved=saved.filter(s=>s.c!==c.c);saved.unshift({c:c.c,race:c.race,kind:c.kind,style:c.style,n:c.n});saved=saved.slice(0,30);localStorage.setItem(SKEY,JSON.stringify(saved))}
+
 document.addEventListener("click",e=>{
- const b=e.target.closest("button");if(!b)return;
- if(b.dataset.f){const p=st.p[+b.dataset.i],f=b.dataset.f,k=p.f.indexOf(f);
-  if(k>=0)p.f.splice(k,1);else{
-   const who=SHARE[f]&&st.p.find(q=>q!==p&&q.f.includes(f));
-   if(who)toast(who.n+"が付けてるよ");
-   p.f.push(f);}
-  render();}
- else if(b.dataset.open){open=open===+b.dataset.open?-1:+b.dataset.open;render()}
- else if(b.dataset.del){if(confirm(st.p[+b.dataset.del].n+"を消す？")){st.p.splice(+b.dataset.del,1);open=-1;render()}}
+ const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.tab){tab=+d.tab;if(tab===1)st.ch.forEach(remember);render();scrollTo(0,0)}
+ else if(d.set){const c=st.ch[+d.i];c[d.set]=d.set==="n"?+d.v:(c[d.set]===d.v?"":d.v);render()}
+ else if(d.copy){const i=+d.copy,s=st.ch[i];for(let k=i+1;k<4;k++)Object.assign(st.ch[k],{c:s.c,race:s.race,kind:s.kind,style:s.style,n:s.n});render();toast("下の枠にコピーしたよ")}
+ else if(d.saved){const s=saved[+d.saved],t=st.ch.find(c=>!c.c)||st.ch[3];Object.assign(t,s);render()}
+ else if(b.id==="reset"){if(confirm("全部消す？")){st={ch:[1,2,3,4].map(blank)};render()}}
+ else if(b.id==="auto"){const J=judge();let n=0;J.forEach((r,i)=>r.forEach((x,j)=>{if(x&&!x.ok){st.ch[i].f[j].n="";n++}}));render();toast(n?n+"個外したよ。別の実を選んでね":"ムダはないよ")}
+ else if(b.id==="share")share();
 });
-document.getElementById("list").addEventListener("input",e=>{if(e.target.dataset.i){st.p[+e.target.dataset.i].n=e.target.value||"？";save();}});
-document.getElementById("list").addEventListener("change",render);
-document.getElementById("addP").onclick=()=>{st.p.push({n:"プレイヤー"+(st.p.length+1),f:[]});open=st.p.length-1;render()};
-// かぶったら、その実が少ない人（先に選んだ人）に残し、他の人から外す
-document.getElementById("auto").onclick=()=>{
- const d=dupes();if(!d.length){toast("かぶりはないよ");return}
- d.forEach(f=>{const has=st.p.filter(p=>p.f.includes(f));
-  has.sort((a,b)=>a.f.filter(x=>SHARE[x]).length-b.f.filter(x=>SHARE[x]).length);
-  has.slice(1).forEach(p=>p.f.splice(p.f.indexOf(f),1));});
- render();toast("外した人は別の★実を選んでね");
-};
-document.getElementById("share").onclick=async()=>{
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.k){st.ch[+t.dataset.i][t.dataset.k]=t.value.trim();save()}});
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(d.fi)st.ch[+d.fi].f[+d.fj].n=t.value;else if(d.gi)st.ch[+d.gi].f[+d.gj].g=t.value;else return;render()});
+async function share(){
  const url=location.origin+location.pathname+"#"+btoa(unescape(encodeURIComponent(JSON.stringify(st))));
- const d=dupes();
- const text="🍎わくわくの実 分担\n"+st.p.map(p=>"・"+p.n+"："+(p.f.join("、")||"未定")).join("\n")+(d.length?"\n⚠かぶり："+d.join("、"):"")+"\n直す時はここ↓";
+ const text="🍎わくわくの実 分担\n"+st.ch.map(c=>"・"+c.p+"（"+(c.c||"?")+"）："+(c.f.slice(0,c.n).filter(x=>x.n).map(x=>x.g+x.n).join("、")||"未定")).join("\n")+"\n直す時はここ↓";
  if(navigator.share){try{await navigator.share({text,url});return}catch(e){if(e.name==="AbortError")return}}
  location.href="https://line.me/R/share?text="+encodeURIComponent(text+"\n"+url);
-};
+}
 let tt;function toast(s){const t=document.getElementById("toast");t.textContent=s;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),1600)}
+document.getElementById("races").innerHTML=RACES.map(r=>`<option value="${r}">`).join("");
 if(location.hash)history.replaceState(null,"",location.pathname);
 render();
 </script>
