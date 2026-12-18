@@ -64,9 +64,14 @@ input,select{font:800 16px "M PLUS 1p",sans-serif;border:0;border-bottom:2px das
 <script>
 const RACES=["神","魔族","亜人","ドラゴン","獣","鉱物","魔人","ロボット","妖精","魔王","幻獣","幻妖","聖騎士","サムライ","神獣","闘神","アクシス","コスモ","ユニオン","ユニバース","聖域の狩人"];
 const KIND=["反射","貫通"], STYLE=["バランス","パワー","スピード","砲撃"];
-const GRADES=["特級","特級M","特級L","特級EL"];
+const GRADES=["1級","1級M","1級L","特級","特級M","特級L","特級EL"];
 const STATS=["加撃","加速","加命","加撃速","加速命","加命撃"];
 // type: bond=条件が合う味方に効く(attr), team=全体1つ分, self=付けたキャラだけ, stack=重複OK
+const STATN={a:"攻撃",s:"スピード",h:"HP"};
+const ORDERS=[["a","s","h"],["a","h","s"],["s","a","h"],["s","h","a"],["h","a","s"],["h","s","a"]];
+// 特級L同族の単体実を1とした相対値（appmedia の数値表より）
+const SVAL={"加撃":{a:1},"加速":{s:1},"加命":{h:1},"加撃速":{a:.667,s:.8},"加速命":{s:.8,h:.8},"加命撃":{h:.8,a:.667}};
+const FAMW={"同族":1,"撃種":.5,"戦型":.5};
 const FAM=[["同族","race"],["撃種","kind"],["戦型","style"]];
 const FRUITS={};
 FAM.forEach(([f,a])=>STATS.forEach(s=>FRUITS[f+s]={t:"bond",a,g:f+"の絆"}));
@@ -94,17 +99,19 @@ function judge(){
  const items=[];st.ch.forEach((c,i)=>c.f.forEach((x,j)=>{if(x&&x.n)items.push({i,j,n:x.n,g:GRADES.indexOf(x.g)})}));
  items.forEach(it=>{
   const F=FRUITS[it.n],me=st.ch[it.i];
-  if(F.t==="self"||F.t==="stack"){res[it.i][it.j]={ok:1,why:F.t==="stack"?"重複OK":""};return}
+  if(F.t==="stack"){res[it.i][it.j]={ok:1,why:"重複OK"};return}
   let rivals;
   if(F.t==="team")rivals=items.filter(o=>o!==it&&o.n===it.n);
+  else if(F.t==="self")rivals=items.filter(o=>o!==it&&o.n===it.n&&o.i===it.i);
   else{const v=attr(me,F.a);
-   if(!v){res[it.i][it.j]={ok:1,why:"キャラの"+({race:"種族",kind:"撃種",style:"戦型"}[F.a])+"が未入力"};return}
-   rivals=items.filter(o=>o!==it&&o.n===it.n&&attr(st.ch[o.i],F.a)===v);}
+   if(!v){const dup=items.find(o=>o!==it&&o.n===it.n&&o.i===it.i&&(o.g>it.g||(o.g===it.g&&o.j<it.j)));
+    res[it.i][it.j]=dup?{ok:0,why:"ムダ！ 同じキャラに同じ実"}:{ok:1,why:"キャラの"+({race:"種族",kind:"撃種",style:"戦型"}[F.a])+"が未入力"};return}
+   rivals=items.filter(o=>o!==it&&o.n===it.n&&(o.i===it.i||attr(st.ch[o.i],F.a)===v));}
   // 一番高い等級（同じなら先の人）だけ有効
-  const better=rivals.find(o=>o.g>it.g||(o.g===it.g&&(o.i<it.i)));
+  const better=rivals.find(o=>o.g>it.g||(o.g===it.g&&(o.i<it.i||(o.i===it.i&&o.j<it.j))));
   let eff="";
   if(F.t==="bond"){const v=attr(me,F.a);eff="効く: "+st.ch.filter(c=>attr(c,F.a)===v).map(c=>c.p).join("・")}
-  res[it.i][it.j]=better?{ok:0,why:"ムダ！ "+st.ch[better.i].p+"の"+(GRADES[better.g]||"")+it.n+"が優先"}:{ok:1,why:eff+(rivals.length?"（かぶりあり・こっちが優先）":"")};
+  res[it.i][it.j]=better?{ok:0,why:better.i===it.i?"ムダ！ 同じキャラに同じ実":"ムダ！ "+st.ch[better.i].p+"の"+(GRADES[better.g]||"")+it.n+"が優先"}:{ok:1,why:eff+(rivals.length?"（かぶりあり・こっちが優先）":"")};
  });
  return res;
 }
@@ -126,7 +133,13 @@ function render(){
   document.getElementById("btns").innerHTML=`<button class="gray" id="reset">全部リセット</button><button data-tab="1">② 実を設定へ</button>`;
  }else{
   const J=judge();
-  M.innerHTML=st.ch.map((c,i)=>{while(c.f.length<c.n)c.f.push({n:"",g:"特級L"});
+  const o=st.opt||(st.opt={ord:0,sho:1,hei:1,free:0});
+  M.innerHTML=`<div class="card"><b>おすすめ配分</b><span class="sub">　同族・撃種・戦型の実をムダなく割り振ります</span>
+   <div class="row"><span class="lab">優先</span><select id="o-ord">${ORDERS.map((x,k)=>`<option value="${k}" ${o.ord===k?"selected":""}>${x.map(a=>STATN[a]).join(" ＞ ")}</option>`).join("")}</select></div>
+   <div class="row"><span class="lab">削り</span><div class="seg"><button class="${o.sho?"on":""}" data-opt="sho">将命削り</button><button class="${o.hei?"on":""}" data-opt="hei">兵命削り</button></div></div>
+   <div class="row"><span class="lab">空き</span><div class="seg">${[0,1,2].map(k=>`<button class="${o.free===k?"on":""}" data-optv="${k}">${k?"1体"+k+"枠空ける":"空けない"}</button>`).join("")}</div></div>
+   <div class="row"><button class="chip" id="suggest" style="flex:1;background:#ffcf4a;font-size:15px;padding:10px">おすすめを入れる</button></div>
+   <div class="sub" style="margin-top:6px">空けた枠には速必殺・熱き友撃などを自分で入れてね</div></div>`+st.ch.map((c,i)=>{while(c.f.length<c.n)c.f.push({n:"",g:"特級L"});
    return `<div class="card"><div class="hd"><span class="dot" style="background:${COLORS[i]}"></span><b>${esc(c.p)}</b><span class="sub">${esc(c.c||"キャラ未登録")}　${esc([c.race,c.kind,c.style].filter(Boolean).join("/"))}</span></div>
    ${c.f.slice(0,c.n).map((x,j)=>{const r=J[i][j];return `<div class="slot ${r?(r.ok?"ok":"bad"):""}">
     <select class="f" data-fi="${i}" data-fj="${j}"><option value="">― 未選択 ―</option>${GROUPS.map(g=>`<optgroup label="${g}">${Object.keys(FRUITS).filter(n=>FRUITS[n].g===g).map(n=>`<option ${x.n===n?"selected":""}>${n}</option>`).join("")}</optgroup>`).join("")}</select>
@@ -152,10 +165,28 @@ document.addEventListener("click",e=>{
  else if(b.id==="reset"){if(confirm("全部消す？")){st={ch:[1,2,3,4].map(blank)};render()}}
  else if(b.id==="auto"){const J=judge();let n=0;J.forEach((r,i)=>r.forEach((x,j)=>{if(x&&!x.ok){st.ch[i].f[j].n="";n++}}));render();toast(n?n+"個外したよ。別の実を選んでね":"ムダはないよ")}
  else if(b.id==="share")share();
+ else if(d.opt){st.opt[d.opt]=st.opt[d.opt]?0:1;render()}
+ else if(d.optv){st.opt.free=+d.optv;render()}
+ else if(b.id==="suggest"){if(st.ch.some(c=>c.f.some(x=>x.n))&&!confirm("今の実を上書きする？"))return;suggest();render();toast("おすすめを入れたよ")}
 });
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset.k){st.ch[+t.dataset.i][t.dataset.k]=t.value.trim();save()}});
 document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(t.id==="o-ord"){st.opt.ord=+t.value;return save()}
  if(d.fi)st.ch[+d.fi].f[+d.fj].n=t.value;else if(d.gi)st.ch[+d.gi].f[+d.gj].g=t.value;else return;render()});
+function suggest(){
+ const o=st.opt,ord=ORDERS[o.ord],W={};ord.forEach((a,k)=>W[a]=[1,.5,.25][k]);
+ const cap=st.ch.map(c=>Math.max(0,c.n-o.free)),out=st.ch.map(()=>[]),used=new Set();
+ // 削り系は空きの多いキャラから
+ ["sho","hei"].forEach(k=>{if(!o[k])return;const i=cap.map((v,i)=>[v-out[i].length,i]).sort((a,b)=>b[0]-a[0])[0][1];
+  if(cap[i]>out[i].length)out[i].push(k==="sho"?"将命削り":"兵命削り")});
+ const cand=[];
+ st.ch.forEach((c,i)=>FAM.forEach(([f,a])=>{const v=attr(c,a);if(!v)return;
+  const n=st.ch.filter(x=>attr(x,a)===v).length;
+  STATS.forEach(s=>{const sc=Object.entries(SVAL[s]).reduce((t,[k,x])=>t+W[k]*x,0)*FAMW[f]*n;
+   cand.push({i,name:f+s,key:f+s+"|"+v,sc:sc-i*1e-6})})}));
+ cand.sort((x,y)=>y.sc-x.sc).forEach(c=>{if(used.has(c.key)||out[c.i].length>=cap[c.i]||out[c.i].includes(c.name))return;used.add(c.key);out[c.i].push(c.name)});
+ st.ch.forEach((c,i)=>{c.f=Array.from({length:c.n},(_,j)=>({n:out[i][j]||"",g:(c.f[j]&&c.f[j].g)||"特級L"}))});
+}
 async function share(){
  const url=location.origin+location.pathname+"#"+btoa(unescape(encodeURIComponent(JSON.stringify(st))));
  const text="🍎わくわくの実 分担\n"+st.ch.map(c=>"・"+c.p+"（"+(c.c||"?")+"）："+(c.f.slice(0,c.n).filter(x=>x.n).map(x=>x.g+x.n).join("、")||"未定")).join("\n")+"\n直す時はここ↓";
