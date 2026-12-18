@@ -38,6 +38,8 @@ input,select{font:800 16px "M PLUS 1p",sans-serif;border:0;border-bottom:2px das
 .slot select.g{width:80px;font-size:14px}
 .slot.bad{background:#ffe0e5}
 .slot.ok{background:#e3f9ea}
+.gain{font-size:13px;background:#2d1b4e;color:#ffcf4a;border-radius:10px;padding:5px 10px;margin:2px 0 4px}
+.gain b{font-size:15px}
 .why{font-size:11px;margin:-2px 0 0 8px;color:#c0233a}
 .why.good{color:#178a45}
 .status{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:#1a0f30;box-shadow:0 -4px 16px rgba(0,0,0,.4)}
@@ -71,6 +73,16 @@ const STATN={a:"攻撃",s:"スピード",h:"HP"};
 const ORDERS=[["a","s","h"],["a","h","s"],["s","a","h"],["s","h","a"],["h","a","s"],["h","s","a"]];
 // 特級L同族の単体実を1とした相対値（appmedia の数値表より）
 const SVAL={"加撃":{a:1},"加速":{s:1},"加命":{h:1},"加撃速":{a:.667,s:.8},"加速命":{s:.8,h:.8},"加命撃":{h:.8,a:.667}};
+// 上昇値 [1級,1級M,1級L,特級,特級M,特級L,特級EL]（appmedia）
+const TA={big:{a:[500,750,1000,2000,2500,3000,3300],s:[6.6,8.3,10,20,26.6,33.4,36.6],h:[500,750,1000,1500,2000,2500,2750],d:[400,600,800,1200,1600,2000,2200],ds:[5.4,6.6,8,16,21.2,26.6,29.3]},
+ small:{a:[250,375,500,1000,1250,1500,1650],s:[3.4,4.2,5,10,13.3,16.6,18.3],h:[250,375,500,750,1000,1250,1375],d:[200,300,400,600,800,1000,1100],ds:[2.8,3.4,4,8,10.6,13.2,14.5]}};
+function gain(name,g){const T=TA[name.startsWith("同族")?"big":"small"],s=name.slice(2);
+ return {"加撃":{a:T.a[g]},"加速":{s:T.s[g]},"加命":{h:T.h[g]},"加撃速":{a:T.d[g],s:T.ds[g]},"加速命":{s:T.ds[g],h:T.d[g]},"加命撃":{h:T.d[g],a:T.d[g]}}[s]}
+function totals(J){const t=st.ch.map(()=>({a:0,s:0,h:0}));
+ st.ch.forEach((c,i)=>c.f.slice(0,c.n).forEach((x,j)=>{if(!x.n||!J[i][j]||!J[i][j].ok)return;const F=FRUITS[x.n];if(F.t!=="bond")return;
+  const v=attr(c,F.a),G=gain(x.n,GRADES.indexOf(x.g));
+  st.ch.forEach((d,k)=>{if(k===i||(v&&attr(d,F.a)===v))for(const a in G)t[k][a]+=G[a]})}));
+ return t}
 const FAMW={"同族":1,"撃種":.5,"戦型":.5};
 const FAM=[["同族","race"],["撃種","kind"],["戦型","style"]];
 const FRUITS={};
@@ -132,15 +144,17 @@ function render(){
   </div>`).join("")+`<p class="note">超バランス型などの超戦型は、元の戦型（バランス等）を選んでください。<br>同じキャラ4体なら「↓下にコピー」が便利です。</p>`;
   document.getElementById("btns").innerHTML=`<button class="gray" id="reset">全部リセット</button><button data-tab="1">② 実を設定へ</button>`;
  }else{
-  const J=judge();
-  const o=st.opt||(st.opt={ord:0,sho:1,hei:1,free:0});
+  const J=judge(),T=totals(J);
+  const o=st.opt||(st.opt={ord:0,sho:1,hei:1,free:0,grp:1});if(o.grp===undefined)o.grp=1;
   M.innerHTML=`<div class="card"><b>おすすめ配分</b><span class="sub">　同族・撃種・戦型の実をムダなく割り振ります</span>
    <div class="row"><span class="lab">優先</span><select id="o-ord">${ORDERS.map((x,k)=>`<option value="${k}" ${o.ord===k?"selected":""}>${x.map(a=>STATN[a]).join(" ＞ ")}</option>`).join("")}</select></div>
    <div class="row"><span class="lab">削り</span><div class="seg"><button class="${o.sho?"on":""}" data-opt="sho">将命削り</button><button class="${o.hei?"on":""}" data-opt="hei">兵命削り</button></div></div>
+   <div class="row"><span class="lab">揃え</span><div class="seg"><button class="${o.grp?"on":""}" data-opt="grp">1体ごとに同族/撃種/戦型をそろえる</button></div></div>
    <div class="row"><span class="lab">空き</span><div class="seg">${[0,1,2].map(k=>`<button class="${o.free===k?"on":""}" data-optv="${k}">${k?"1体"+k+"枠空ける":"空けない"}</button>`).join("")}</div></div>
    <div class="row"><button class="chip" id="suggest" style="flex:1;background:#ffcf4a;font-size:15px;padding:10px">おすすめを入れる</button></div>
    <div class="sub" style="margin-top:6px">空けた枠には速必殺・熱き友撃などを自分で入れてね</div></div>`+st.ch.map((c,i)=>{while(c.f.length<c.n)c.f.push({n:"",g:"特級L"});
    return `<div class="card"><div class="hd"><span class="dot" style="background:${COLORS[i]}"></span><b>${esc(c.p)}</b><span class="sub">${esc(c.c||"キャラ未登録")}　${esc([c.race,c.kind,c.style].filter(Boolean).join("/"))}</span></div>
+   <div class="gain">攻撃 <b>+${Math.round(T[i].a)}</b>　スピード <b>+${T[i].s.toFixed(1)}</b>　HP <b>+${Math.round(T[i].h)}</b></div>
    ${c.f.slice(0,c.n).map((x,j)=>{const r=J[i][j];return `<div class="slot ${r?(r.ok?"ok":"bad"):""}">
     <select class="f" data-fi="${i}" data-fj="${j}"><option value="">― 未選択 ―</option>${GROUPS.map(g=>`<optgroup label="${g}">${Object.keys(FRUITS).filter(n=>FRUITS[n].g===g).map(n=>`<option ${x.n===n?"selected":""}>${n}</option>`).join("")}</optgroup>`).join("")}</select>
     <select class="g" data-gi="${i}" data-gj="${j}">${GRADES.map(g=>`<option ${x.g===g?"selected":""}>${g}</option>`).join("")}</select></div>
@@ -184,7 +198,19 @@ function suggest(){
   const n=st.ch.filter(x=>attr(x,a)===v).length;
   STATS.forEach(s=>{const sc=Object.entries(SVAL[s]).reduce((t,[k,x])=>t+W[k]*x,0)*FAMW[f]*n;
    cand.push({i,name:f+s,key:f+s+"|"+v,sc:sc-i*1e-6})})}));
- cand.sort((x,y)=>y.sc-x.sc).forEach(c=>{if(used.has(c.key)||out[c.i].length>=cap[c.i]||out[c.i].includes(c.name))return;used.add(c.key);out[c.i].push(c.name)});
+ const free=c=>!used.has(c.key)&&out[c.i].length<cap[c.i]&&!out[c.i].includes(c.name);
+ const take=c=>{used.add(c.key);out[c.i].push(c.name)};
+ cand.sort((x,y)=>y.sc-x.sc);
+ if(o.grp){ // 1体ごとに同じ系統（同族/撃種/戦型）でそろえる
+  const done=new Set();
+  for(;;){let best=null;
+   st.ch.forEach((c,i)=>{if(done.has(i))return;const r=cap[i]-out[i].length;if(r<=0)return;
+    FAM.forEach(([f])=>{const pick=cand.filter(x=>x.i===i&&x.name.startsWith(f)&&free(x)).slice(0,r);
+     const sc=pick.reduce((t,x)=>t+x.sc,0)+(pick.length===r?100:0);
+     if(pick.length&&(!best||sc>best.sc))best={i,pick,sc}})});
+   if(!best)break;best.pick.forEach(take);done.add(best.i);}
+ }
+ cand.forEach(c=>{if(free(c))take(c)});
  st.ch.forEach((c,i)=>{c.f=Array.from({length:c.n},(_,j)=>({n:out[i][j]||"",g:(c.f[j]&&c.f[j].g)||"特級L"}))});
 }
 async function share(){
