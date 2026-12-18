@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="実の分担">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>わくわくの実 分担表</title>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:"M PLUS 1p",system-ui,sans-serif;background:#2d1b4e;color:#fff;min-height:100vh;-webkit-tap-highlight-color:transparent;
+ padding:calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 110px)}
+h1{font-size:28px;font-weight:800}
+.lead{font-size:13px;opacity:.75;margin:4px 0 14px;line-height:1.5}
+.p{background:#fff;color:#2b1a10;border-radius:18px;padding:12px;margin-bottom:12px;border:4px solid transparent}
+.p.me{border-color:#ffcf4a}
+.ph{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ph .dot{width:14px;height:14px;border-radius:50%}
+.ph input{flex:1;font:800 18px "M PLUS 1p",sans-serif;border:0;border-bottom:2px dashed #ccc;padding:4px 0;min-width:0;background:none}
+.ph .cnt{font-size:13px;opacity:.6}
+.sel{display:flex;flex-wrap:wrap;gap:6px;min-height:36px}
+.sel .none{font-size:13px;opacity:.5;align-self:center}
+.chip{font:800 14px "M PLUS 1p",sans-serif;border:0;border-radius:16px;padding:7px 11px;background:#f1ecfa;color:#2d1b4e}
+.chip.on{background:#7b4dd6;color:#fff}
+.chip.share::after{content:"★";margin-left:3px;color:#e8a400}
+.chip.on.share::after{color:#ffcf4a}
+.chip.bad{background:#e0314b!important;color:#fff;animation:sh .4s}
+@keyframes sh{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.edit{font:500 13px "M PLUS 1p",sans-serif;margin-top:8px;color:#7b4dd6;background:none;border:0;padding:4px 0}
+.pick{display:none;margin-top:8px;padding-top:8px;border-top:1px solid #eee}
+.p.open .pick{display:block}
+.grp{font-size:12px;opacity:.6;margin:8px 0 4px}
+.pick .chips{display:flex;flex-wrap:wrap;gap:6px}
+.status{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);background:#1a0f30;box-shadow:0 -4px 16px rgba(0,0,0,.4)}
+.msg{font-weight:800;font-size:16px;margin-bottom:8px}
+.msg.ng{color:#ff6b81}.msg.ok{color:#7cf0a0}
+.btns{display:flex;gap:8px}
+.btns button{flex:1;font:800 15px "M PLUS 1p",sans-serif;border:0;border-radius:14px;padding:12px 6px;background:#ffcf4a;color:#2b1a10}
+.btns button.sub{background:rgba(255,255,255,.15);color:#fff}
+.note{font-size:12px;opacity:.6;line-height:1.6;margin-top:6px}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 16px);transform:translateX(-50%);background:#fff;color:#2b1a10;font-weight:800;padding:10px 18px;border-radius:20px;white-space:nowrap;z-index:9;opacity:0;transition:.3s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<h1>わくわくの実 分担表</h1>
+<p class="lead">各自付ける実をタップ。★の実はマルチで1人分しか効かないので、かぶると赤くなります。決まったらLINEで共有。</p>
+<div id="list"></div>
+<button class="edit" id="addP" style="color:#ffcf4a;font-size:15px">＋ プレイヤーを追加</button>
+<p class="note">★＝同じ実を複数人が付けても一番高い等級の1つしか効かない実（将命削り・兵命削り・ハート強化など）。<br>「共有」で今の分担がURLに入るので、友達はそのリンクを開けば同じ表を見て直せます。</p>
+<div class="status">
+ <div class="msg" id="msg"></div>
+ <div class="btns">
+  <button class="sub" id="auto">かぶり自動解消</button>
+  <button id="share">LINEで共有</button>
+ </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+// share:true = マルチで重複しない（1人分だけ有効）
+const FRUITS=[
+ ["全体に効く（★かぶり注意）",[
+  ["将命削り",1],["兵命削り",1],["ハート強化",1],["スピクリ",1],["荒稼ぎ",1],["スコア稼ぎ",1],["Sランク",1],["学び",1]]],
+ ["キャラ自身に効く（かぶってOK）",[
+  ["熱き友撃",0],["速必殺",0],["ケガ減り",0],["毒がまん",0],["ちび癒し",0],["一撃失心",0]]],
+ ["加撃系（かぶってOK）",[
+  ["同族加撃",0],["同族加命撃",0],["同族加撃速",0],["撃種加撃",0],["撃種加命撃",0],["撃種加撃速",0],["戦型加撃",0],["戦型加命撃",0],["戦型加撃速",0]]]
+];
+const SHARE={};FRUITS.forEach(g=>g[1].forEach(([n,s])=>SHARE[n]=!!s));
+const COLORS=["#e0314b","#2f7de1","#1fbf5b","#e8a400"];
+const KEY="wakuwaku-v1";
+let st=load();
+
+function load(){
+ if(location.hash.length>1){try{const s=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))));if(s.p)return s}catch(e){}}
+ try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)return s}catch(e){}
+ return {p:[1,2,3,4].map(i=>({n:"プレイヤー"+i,f:[]}))};
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(st))}
+function dupes(){ // 実名 -> 付けてる人数
+ const c={};st.p.forEach(p=>p.f.forEach(f=>{if(SHARE[f])c[f]=(c[f]||0)+1}));
+ return Object.keys(c).filter(k=>c[k]>1);
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let open=-1;
+function render(){
+ const d=dupes(),L=document.getElementById("list");
+ L.innerHTML=st.p.map((p,i)=>`
+ <div class="p ${open===i?"open":""}">
+  <div class="ph"><span class="dot" style="background:${COLORS[i%4]}"></span>
+   <input value="${esc(p.n)}" data-i="${i}" maxlength="12">
+   <span class="cnt">${p.f.length}個</span></div>
+  <div class="sel">${p.f.length?p.f.map(f=>`<button class="chip on ${SHARE[f]?"share":""} ${d.includes(f)?"bad":""}" data-i="${i}" data-f="${f}">${f}</button>`).join(""):'<span class="none">まだ選んでない</span>'}</div>
+  <button class="edit" data-open="${i}">${open===i?"▲ 閉じる":"▼ 実を選ぶ"}</button>
+  ${st.p.length>1&&open===i?`<button class="edit" data-del="${i}" style="color:#e0314b;margin-left:12px">この人を消す</button>`:""}
+  <div class="pick">${FRUITS.map(([g,fs])=>`<div class="grp">${g}</div><div class="chips">${fs.map(([n])=>{
+    const others=SHARE[n]&&st.p.some((q,j)=>j!==i&&q.f.includes(n));
+    return `<button class="chip ${p.f.includes(n)?"on":""} ${SHARE[n]?"share":""} ${p.f.includes(n)&&d.includes(n)?"bad":""}" data-i="${i}" data-f="${n}" style="${others&&!p.f.includes(n)?"opacity:.35":""}">${n}</button>`}).join("")}</div>`).join("")}</div>
+ </div>`).join("");
+ const m=document.getElementById("msg");
+ if(d.length){m.className="msg ng";m.textContent="⚠ かぶり: "+d.map(f=>f+"（"+st.p.filter(p=>p.f.includes(f)).map(p=>p.n).join("・")+"）").join(" / ")}
+ else{m.className="msg ok";m.textContent=st.p.some(p=>p.f.length)?"✓ かぶりなし！":"実を選んでください"}
+ document.getElementById("addP").style.display=st.p.length<4?"":"none";
+ save();
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.f){const p=st.p[+b.dataset.i],f=b.dataset.f,k=p.f.indexOf(f);
+  if(k>=0)p.f.splice(k,1);else{
+   const who=SHARE[f]&&st.p.find(q=>q!==p&&q.f.includes(f));
+   if(who)toast(who.n+"が付けてるよ");
+   p.f.push(f);}
+  render();}
+ else if(b.dataset.open){open=open===+b.dataset.open?-1:+b.dataset.open;render()}
+ else if(b.dataset.del){if(confirm(st.p[+b.dataset.del].n+"を消す？")){st.p.splice(+b.dataset.del,1);open=-1;render()}}
+});
+document.getElementById("list").addEventListener("input",e=>{if(e.target.dataset.i){st.p[+e.target.dataset.i].n=e.target.value||"？";save();}});
+document.getElementById("list").addEventListener("change",render);
+document.getElementById("addP").onclick=()=>{st.p.push({n:"プレイヤー"+(st.p.length+1),f:[]});open=st.p.length-1;render()};
+// かぶったら、その実が少ない人（先に選んだ人）に残し、他の人から外す
+document.getElementById("auto").onclick=()=>{
+ const d=dupes();if(!d.length){toast("かぶりはないよ");return}
+ d.forEach(f=>{const has=st.p.filter(p=>p.f.includes(f));
+  has.sort((a,b)=>a.f.filter(x=>SHARE[x]).length-b.f.filter(x=>SHARE[x]).length);
+  has.slice(1).forEach(p=>p.f.splice(p.f.indexOf(f),1));});
+ render();toast("外した人は別の★実を選んでね");
+};
+document.getElementById("share").onclick=async()=>{
+ const url=location.origin+location.pathname+"#"+btoa(unescape(encodeURIComponent(JSON.stringify(st))));
+ const d=dupes();
+ const text="🍎わくわくの実 分担\n"+st.p.map(p=>"・"+p.n+"："+(p.f.join("、")||"未定")).join("\n")+(d.length?"\n⚠かぶり："+d.join("、"):"")+"\n直す時はここ↓";
+ if(navigator.share){try{await navigator.share({text,url});return}catch(e){if(e.name==="AbortError")return}}
+ location.href="https://line.me/R/share?text="+encodeURIComponent(text+"\n"+url);
+};
+let tt;function toast(s){const t=document.getElementById("toast");t.textContent=s;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),1600)}
+if(location.hash)history.replaceState(null,"",location.pathname);
+render();
+</script>
+</body>
+</html>
