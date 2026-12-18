@@ -9,47 +9,59 @@
 <meta name="apple-mobile-web-app-title" content="実の分担">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
+<meta name="theme-color" content="#000000">
 <title>わくわくの実 分担表</title>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@500;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0}
-body{font-family:"M PLUS 1p",system-ui,sans-serif;background:#2d1b4e;color:#fff;min-height:100vh;-webkit-tap-highlight-color:transparent;
- padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 120px)}
-h1{font-size:26px;font-weight:800}
-.tabs{display:flex;gap:6px;margin:10px 0 12px}
-.tabs button{flex:1;font:800 15px "M PLUS 1p",sans-serif;border:0;border-radius:12px;padding:10px;background:rgba(255,255,255,.12);color:#fff}
-.tabs button.on{background:#ffcf4a;color:#2b1a10}
-.card{background:#fff;color:#2b1a10;border-radius:16px;padding:12px;margin-bottom:10px}
-.hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.dot{width:14px;height:14px;border-radius:50%;flex:none}
-input,select{font:800 16px "M PLUS 1p",sans-serif;border:0;border-bottom:2px dashed #ccc;padding:4px 0;background:none;color:inherit;min-width:0}
+:root{--navy:#141c33;--panel:rgba(20,30,58,.92);--line:#3d7fc4;--cyan:#7fd8ff;--gold:#ffd54a;--orange1:#ffb23a;--orange2:#e8620c}
+html{background:#000}
+body{font-family:"M PLUS Rounded 1c","M PLUS 1p",system-ui,sans-serif;font-weight:700;color:#fff;min-height:100vh;-webkit-tap-highlight-color:transparent;
+ background:transparent;
+ padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 130px);
+ text-shadow:0 1px 2px rgba(0,0,0,.8)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:#000 url(bg.jpg) center/cover}
+h1{font-size:30px;font-weight:800;text-align:center;letter-spacing:.04em;margin-top:6px;color:#fff;-webkit-text-stroke:1px #0b1020;text-shadow:0 3px 0 #0b1020,0 0 10px rgba(127,216,255,.6)}
+.tabs button{flex:1;font:800 15px "M PLUS Rounded 1c",sans-serif;border:2px solid var(--line);border-radius:10px;padding:10px;background:var(--navy);color:var(--cyan);text-shadow:inherit}
+.tabs button.on{background:linear-gradient(#fff07a,#ffc21a 55%,#f0a000);border-color:#fff3b0;color:#3a2200;text-shadow:none;box-shadow:0 3px 0 #9a5a00}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px;box-shadow:inset 0 0 0 1px rgba(127,216,255,.15),0 4px 12px rgba(0,0,0,.6)}
+.ttl{display:block;text-align:center;font-weight:800;font-size:16px;color:var(--cyan);font-style:italic;letter-spacing:.06em;
+ margin:-4px -4px 8px;padding:5px 0;background:linear-gradient(90deg,transparent,#0b1430 15%,#0b1430 85%,transparent);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #fff}
+input,select{font:800 16px "M PLUS Rounded 1c",sans-serif;border:0;border-bottom:2px solid rgba(127,216,255,.4);padding:4px 0;background:none;color:#fff;min-width:0;text-shadow:inherit}
+select option,select optgroup{color:#000}
+input::placeholder{color:rgba(255,255,255,.35)}
 .hd input{flex:1}
 .row{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
-.lab{font-size:12px;opacity:.6;width:34px;flex:none}
+.lab{font-size:12px;color:var(--cyan);width:34px;flex:none}
 .seg{display:flex;gap:4px;flex-wrap:wrap}
-.seg button,.chip{font:800 13px "M PLUS 1p",sans-serif;border:0;border-radius:14px;padding:6px 10px;background:#f1ecfa;color:#2d1b4e}
-.seg button.on{background:#7b4dd6;color:#fff}
+.seg button,.chip{font:800 13px "M PLUS Rounded 1c",sans-serif;border:1px solid #2c4f80;border-radius:8px;padding:6px 10px;background:#0b1430;color:#cfe6ff}
+.seg button.on{background:linear-gradient(#5fc0ff,#1f6fd1);border-color:#bfe6ff;color:#fff;text-shadow:0 1px 1px #05214a}
 .row input.race{width:120px}
-.saved{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.saved{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
 .saved .chip{white-space:nowrap}
-.sub{font-size:12px;opacity:.6}
-.slot{display:flex;gap:6px;align-items:center;margin-top:6px;padding:6px 8px;border-radius:12px;background:#f7f4fc}
+.sub{font-size:12px;color:#a9bcd8}
+.slot{display:flex;gap:6px;align-items:center;margin-top:6px;padding:6px 8px;border-radius:6px;background:#0b1430;border:1px solid #2c4f80}
 .slot select.f{flex:1}
-.slot select.g{width:80px;font-size:14px}
-.slot.bad{background:#ffe0e5}
-.slot.ok{background:#e3f9ea}
-.gain{font-size:13px;background:#2d1b4e;color:#ffcf4a;border-radius:10px;padding:5px 10px;margin:2px 0 4px}
-.gain b{font-size:15px}
-.why{font-size:11px;margin:-2px 0 0 8px;color:#c0233a}
-.why.good{color:#178a45}
-.status{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:#1a0f30;box-shadow:0 -4px 16px rgba(0,0,0,.4)}
+.slot select.g{width:80px;font-size:14px;color:var(--gold)}
+.slot.bad{background:#4a0f1c;border-color:#ff5a6e}
+.slot.ok{border-color:#3fd07a}
+.gain{font-size:13px;background:linear-gradient(90deg,#1b2a52,#0b1430);border:1px solid var(--line);color:#cfe6ff;border-radius:6px;padding:5px 10px;margin:2px 0 4px}
+.gain b{font-size:15px;color:var(--gold)}
+.why{font-size:11px;margin:2px 0 0 8px;color:#ff8a98}
+.why.good{color:#7ff0a8}
+.status{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:linear-gradient(#141c33f0,#05080ff8);border-top:2px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.6)}
 .msg{font-weight:800;font-size:14px;margin-bottom:8px;max-height:60px;overflow:auto}
-.msg.ng{color:#ff6b81}.msg.ok{color:#7cf0a0}
-.btns{display:flex;gap:8px}
-.btns button{flex:1;font:800 15px "M PLUS 1p",sans-serif;border:0;border-radius:14px;padding:12px 6px;background:#ffcf4a;color:#2b1a10}
-.btns button.gray{background:rgba(255,255,255,.15);color:#fff}
-.note{font-size:12px;opacity:.65;line-height:1.6;margin-top:8px}
-.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 16px);transform:translateX(-50%);background:#fff;color:#2b1a10;font-weight:800;padding:10px 18px;border-radius:20px;white-space:nowrap;z-index:9;opacity:0;transition:.3s;pointer-events:none}
+.msg.ng{color:#ff8a98}.msg.ok{color:#7ff0a8}
+.btns{display:flex;gap:10px}
+.btns button,.obtn{flex:1;font:800 17px "M PLUS Rounded 1c",sans-serif;border:2px solid #ffe2a0;border-radius:12px;padding:11px 6px;color:#fff;
+ background:linear-gradient(#ffcf5a,var(--orange1) 45%,var(--orange2));box-shadow:0 4px 0 #8a3300,inset 0 2px 0 rgba(255,255,255,.5);
+ text-shadow:0 0 2px #7a2a00,0 2px 0 #7a2a00}
+.btns button.gray{background:linear-gradient(#4a6c9e,#24406e);border-color:#9cc4f0;box-shadow:0 4px 0 #0d1e3a,inset 0 2px 0 rgba(255,255,255,.3);text-shadow:0 2px 0 #0d1e3a}
+.btns button:active,.obtn:active{transform:translateY(3px);box-shadow:0 1px 0 #8a3300}
+.note{font-size:12px;color:#a9bcd8;line-height:1.6;margin-top:8px}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 16px);transform:translateX(-50%);background:var(--panel);border:2px solid var(--line);color:#fff;font-weight:800;padding:10px 18px;border-radius:10px;white-space:nowrap;z-index:9;opacity:0;transition:.3s;pointer-events:none}
 .toast.on{opacity:1}
 </style>
 </head>
@@ -132,7 +144,7 @@ function render(){
  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.tab===tab));
  const M=document.getElementById("main");
  if(tab===0){
-  M.innerHTML=(saved.length?`<div class="sub" style="color:#fff;margin-bottom:4px">前に使ったキャラ（タップで空いてる枠に入る）</div><div class="saved">${saved.map((s,k)=>`<button class="chip" data-saved="${k}">${esc(s.c)}</button>`).join("")}</div>`:"")+
+  M.innerHTML=(saved.length?`<div class="sub" style="margin-bottom:4px">前に使ったキャラ（タップで空いてる枠に入る）</div><div class="saved">${saved.map((s,k)=>`<button class="chip" data-saved="${k}">${esc(s.c)}</button>`).join("")}</div>`:"")+
   st.ch.map((c,i)=>`<div class="card">
    <div class="hd"><span class="dot" style="background:${COLORS[i]}"></span><input data-k="p" data-i="${i}" value="${esc(c.p)}" maxlength="10" style="font-size:14px;max-width:110px">
     <input data-k="c" data-i="${i}" value="${esc(c.c)}" placeholder="キャラ名" maxlength="20"></div>
@@ -146,12 +158,12 @@ function render(){
  }else{
   const J=judge(),T=totals(J);
   const o=st.opt||(st.opt={ord:0,sho:1,hei:1,free:0,grp:1});if(o.grp===undefined)o.grp=1;
-  M.innerHTML=`<div class="card"><b>おすすめ配分</b><span class="sub">　同族・撃種・戦型の実をムダなく割り振ります</span>
+  M.innerHTML=`<div class="card"><span class="ttl">おすすめ配分</span><span class="sub">同族・撃種・戦型の実をムダなく割り振ります</span>
    <div class="row"><span class="lab">優先</span><select id="o-ord">${ORDERS.map((x,k)=>`<option value="${k}" ${o.ord===k?"selected":""}>${x.map(a=>STATN[a]).join(" ＞ ")}</option>`).join("")}</select></div>
    <div class="row"><span class="lab">削り</span><div class="seg"><button class="${o.sho?"on":""}" data-opt="sho">将命削り</button><button class="${o.hei?"on":""}" data-opt="hei">兵命削り</button></div></div>
    <div class="row"><span class="lab">揃え</span><div class="seg"><button class="${o.grp?"on":""}" data-opt="grp">1体ごとに同族/撃種/戦型をそろえる</button></div></div>
    <div class="row"><span class="lab">空き</span><div class="seg">${[0,1,2].map(k=>`<button class="${o.free===k?"on":""}" data-optv="${k}">${k?"1体"+k+"枠空ける":"空けない"}</button>`).join("")}</div></div>
-   <div class="row"><button class="chip" id="suggest" style="flex:1;background:#ffcf4a;font-size:15px;padding:10px">おすすめを入れる</button></div>
+   <div class="row"><button class="obtn" id="suggest">おすすめを入れる</button></div>
    <div class="sub" style="margin-top:6px">空けた枠には速必殺・熱き友撃などを自分で入れてね</div></div>`+st.ch.map((c,i)=>{while(c.f.length<c.n)c.f.push({n:"",g:"特級L"});
    return `<div class="card"><div class="hd"><span class="dot" style="background:${COLORS[i]}"></span><b>${esc(c.p)}</b><span class="sub">${esc(c.c||"キャラ未登録")}　${esc([c.race,c.kind,c.style].filter(Boolean).join("/"))}</span></div>
    <div class="gain">攻撃 <b>+${Math.round(T[i].a)}</b>　スピード <b>+${T[i].s.toFixed(1)}</b>　HP <b>+${Math.round(T[i].h)}</b></div>
