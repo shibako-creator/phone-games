@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="さけべひつじ">
+<meta name="theme-color" content="#1c8f94">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>さけべ！ひつじ</title>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:500 16px/1.5 "M PLUS 1p",system-ui,sans-serif;color:#1b2430;background:#1c8f94;overflow:hidden;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;text-align:center;
+ padding:calc(env(safe-area-inset-top) + 32px) 24px calc(env(safe-area-inset-bottom) + 22px)}
+.scr.on{display:flex}
+h1,h2,.num,.btn{font-family:"Dela Gothic One","M PLUS 1p",sans-serif;font-weight:400}
+h1{font-size:clamp(54px,17.5vw,84px);line-height:1.08;color:#fff;text-shadow:0 4px 0 #1b2430,3px 0 0 #1b2430,-3px 0 0 #1b2430,0 -3px 0 #1b2430;text-align:left;width:min(100%,400px)}
+h1 span{display:block;text-align:right}
+.lead{margin-top:14px;font-weight:800;font-size:17px;color:#fff;text-shadow:0 1px 3px #0b4a4d}
+.foot{margin-top:auto;width:min(100%,360px);display:grid;gap:10px}
+.btn{font-size:20px;color:#fff;background:#d8322a;border:3px solid #1b2430;border-radius:16px;min-height:58px;padding:8px 16px;width:100%}
+.btn:active{transform:translateY(2px)}
+.btn.alt{background:#fff7e3;color:#1b2430;font:800 16px "M PLUS 1p",sans-serif;min-height:48px}
+#nick{font:800 17px "M PLUS 1p",sans-serif;color:#1b2430;width:100%;height:50px;border-radius:16px;border:3px solid #1b2430;background:#fff7e3;text-align:center;-webkit-user-select:text;user-select:text}
+#nick::placeholder{color:#6b6a60}
+.note{font-size:13px;color:#fff;line-height:1.45}
+#msg{background:#fff7e3;border:3px solid #1b2430;border-radius:14px;padding:10px 14px;font-weight:800;font-size:14px;text-align:left}
+#msg:empty{display:none}
+#cal,#hud{pointer-events:none}
+#cal h2{font-size:clamp(48px,16vw,76px);line-height:1.1;margin-top:34vh;color:#fff;text-shadow:0 4px 0 #1b2430,3px 0 0 #1b2430,-3px 0 0 #1b2430,0 -3px 0 #1b2430}
+#hud{padding-top:calc(env(safe-area-inset-top) + 10px)}
+#score{font-size:52px;line-height:1.1;color:#fff;text-shadow:0 3px 0 #1b2430,2px 0 0 #1b2430,-2px 0 0 #1b2430,0 -2px 0 #1b2430}
+#hint{margin-top:8px;font-weight:800;font-size:18px;color:#fff;background:#1b2430;border-radius:12px;padding:6px 14px;transition:opacity .4s}
+#pause{background:rgba(27,36,48,.72);justify-content:center;color:#fff}
+#pause h2{font-size:34px}
+#end{background:#fff7e3;gap:10px;overflow-y:auto}
+#endS{font-size:76px;line-height:1.05;color:#d8322a}
+#endM{font-weight:800;font-size:18px}
+#rank{list-style:none;padding:0;width:min(100%,360px);font-size:16px;border-top:3px solid #1b2430;margin-top:6px}
+#rank li{display:flex;gap:12px;padding:6px 10px;border-bottom:1px solid #d9cfb4}
+#rank li.me{background:#1c7f84;color:#fff;font-weight:800}
+#rank .r{width:1.6em;text-align:right}#rank .n{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rank b{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="scr on" id="home">
+ <h1>さけべ！<span>ひつじ</span></h1>
+ <p class="lead" id="lead">大声ほど高く飛ぶ。黙ると落ちる。</p>
+ <div class="foot" id="foot">
+  <div id="msg" role="alert"></div>
+  <input id="nick" maxlength="12" placeholder="ニックネーム" aria-label="ニックネーム" autocomplete="off">
+  <button class="btn" id="go">マイクで遊ぶ</button>
+  <button class="btn alt" id="goHold">声なしで遊ぶ（長押しで飛ぶ）</button>
+  <p class="note">声は音量を測るだけ。録音も送信もしません。</p>
+ </div>
+</div>
+
+<div class="scr" id="cal"><h2 id="calT"></h2><p class="lead" id="calS"></p></div>
+
+<div class="scr" id="hud"><div class="num" id="score">0</div><div id="hint"></div></div>
+
+<div class="scr" id="pause"><h2>ひとやすみ中</h2><p>タップで再開</p></div>
+
+<div class="scr" id="end">
+ <div class="num" id="endS">0</div>
+ <div id="endM"></div>
+ <div id="endV"></div>
+ <ol id="rank"></ol>
+ <div class="foot">
+  <button class="btn" id="again">もう一回</button>
+  <button class="btn alt" id="recal">声の大きさを測り直す</button>
+  <button class="btn alt" id="toHome">メニューへ</button>
+ </div>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
+const INK='#1b2430',clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a);
+const esc=t=>String(t).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('hitsuji-'+k))??d}catch(e){return d}},
+ set(k,v){try{localStorage.setItem('hitsuji-'+k,JSON.stringify(v))}catch(e){}}};
+const show=id=>document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
+
+/* ---- 画面サイズ ---- */
+let W,H,GY,TOP,R; // GY=地面, TOP=最高到達点, R=飛べる高さ
+function fit(){
+ const d=Math.min(devicePixelRatio||1,3);W=innerWidth;H=innerHeight;
+ c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);
+ GY=H-Math.max(90,H*.13);TOP=Math.min(150,H*.17);R=GY-TOP;
+}
+addEventListener('resize',fit);fit();
+
+/* ---- マイク ---- */
+let ctx,stream,srcNode,ana,buf,calib=null,level=0,hold=false,mode='mic';
+async function openMic(){
+ ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+ ctx.resume().catch(()=>{});
+ if(!stream||stream.getAudioTracks()[0].readyState!=='live'){
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('nomic');
+  // 自動音量調整などを切らないと「大声」と「小声」の差が消える
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  srcNode?.disconnect();
+  srcNode=ctx.createMediaStreamSource(stream);
+  if(!ana){
+   ana=ctx.createAnalyser();ana.fftSize=2048;buf=new Float32Array(2048);
+   const mute=ctx.createGain();mute.gain.value=0;ana.connect(mute).connect(ctx.destination);
+  }
+  srcNode.connect(ana);
+ }
+ if(ctx.state!=='running')await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,800))]);
+}
+function closeMic(){stream?.getTracks().forEach(t=>t.stop());stream=null}
+function readDb(){
+ ana.getFloatTimeDomainData(buf);let s=0;for(const v of buf)s+=v*v;
+ return Math.max(-80,10*Math.log10(s/buf.length+1e-12));
+}
+function readLevel(dt){
+ let t=0;
+ if(mode==='hold')t=hold?1:0;
+ else if(ana&&calib)t=clamp((readDb()-calib.lo)/(calib.hi-calib.lo),0,1);
+ const k=mode==='hold'?(t>level?2.2:3):(t>level?18:7);
+ level+=(t-level)*(1-Math.exp(-k*dt));
+}
+
+/* ---- 声の測定：静かな音と叫び声の幅を決める ---- */
+let cal=null;
+function startCal(){
+ cal={p:0,t:0,q:[],l:[]};calib=null;level=0;state='cal';resetWorld();show('cal');
+ $('calT').textContent='しーっ…';$('calS').textContent='まわりの音を測っています';
+}
+function stepCal(dt){
+ const db=readDb();cal.t+=dt;
+ if(cal.p===0){
+  if(cal.t>.3)cal.q.push(db);
+  if(cal.t>1.5){
+   cal.q.sort((a,b)=>a-b);cal.raw=cal.q[Math.floor(cal.q.length*.7)];cal.lo=Math.max(cal.raw,-62);cal.p=1;cal.t=0;cal.loud=0;
+   $('calT').textContent='さけべー！';$('calS').textContent='ゲーム中に出せる大きさでOK';
+  }
+  return;
+ }
+ if(db>cal.lo+12){cal.loud+=dt;cal.l.push(db)}
+ const top=cal.l.length?Math.max(...cal.l):cal.lo+24;
+ calib={lo:cal.lo+6,hi:Math.max(top,cal.lo+16)};readLevel(dt);
+ if(cal.loud>1.5){
+  cal.l.sort((a,b)=>b-a);const n=Math.ceil(cal.l.length*.4);
+  const hi=cal.l.slice(0,n).reduce((a,b)=>a+b,0)/n;
+  calib={lo:cal.lo+6,hi:Math.max(hi-1,cal.lo+14)};startGame();
+ }else if(cal.t>7){
+  calib=null;resetWorld();state='home';show('home');
+  $('msg').textContent=cal.raw<=-79?'マイクの音が届いていません。ほかのアプリがマイクを使っていないか確認してください。':'声がうまく聞き取れませんでした。静かな場所で、もう少し大きな声で試してください。';
+ }
+}
+
+/* ---- ゲーム ---- */
+let state='home',T=0,h=0,vy=0,dist=0,bonus=0,obs=[],items=[],fx=[],nextAt=0,count=0,shout=0,dead=0,shake=0,rot=0;
+const SX=()=>Math.min(W*.27,200),SR=24;
+function resetWorld(){h=0;vy=0;dist=0;bonus=0;obs=[];items=[];fx=[];nextAt=0;count=0;shout=0;dead=0;shake=0;rot=0}
+function startGame(){
+ resetWorld();state='play';show('hud');$('score').textContent=0;
+ $('hint').textContent=mode==='hold'?'長押しで上がる、はなすと下がる':'叫ぶと上がる、黙ると下がる';$('hint').style.opacity=1;
+ nextAt=150*2.2;
+}
+const points=()=>Math.floor(dist/30)+bonus;
+function spawn(sp){
+ const d=Math.min(count/30,1),x=W+50,k=Math.random();
+ // lo=竹の高さ, hi=ちょうちんの下端（どちらも R に対する割合）
+ let o;
+ if(count<2)o={lo:.2+count*.08,hi:9};
+ else if(k<.42)o={lo:rnd(.25,.45+.2*d),hi:9};
+ else if(k<.68)o={lo:0,hi:rnd(.5-.12*d,.68)};
+ else{const gap=.5-.13*d,lo=rnd(.14,.86-gap);o={lo,hi:lo+gap}}
+ obs.push({x,w:54,seed:Math.random(),...o});
+ const iv=2.5-.9*d;
+ if(count>0&&Math.random()<.6)items.push({x:x+sp*iv/2,h:rnd(.08,.72)*R});
+ nextAt=dist+sp*iv;count++;
+}
+function hit(o,x,y){
+ const r=SR*.8,box=(t,b)=>{const nx=clamp(x,o.x-o.w/2,o.x+o.w/2),ny=clamp(y,t,b);return (x-nx)**2+(y-ny)**2<r*r};
+ return (o.lo>0&&box(GY-o.lo*R,GY))||(o.hi<2&&box(-99,GY-o.hi*R));
+}
+const sy=()=>GY-SR-h;
+function step(dt){
+ T+=dt;shake=Math.max(0,shake-dt*2);
+ for(const f of fx){f.t+=dt;f.x+=f.vx*dt;f.y+=f.vy*dt}
+ fx=fx.filter(f=>f.t<f.life);
+ if(state==='cal')stepCal(dt);
+ if(state==='play')readLevel(dt);
+ if(state==='home'||state==='end')level=0;
+ if(state==='cal'||state==='play'){
+  const want=level*(R-SR);
+  const v=want>h?Math.min((want-h)*6,R*1.5):Math.max((want-h)*6,-R*.55);
+  vy+=(v-vy)*(1-Math.exp(-10*dt));h=clamp(h+vy*dt,0,R-SR);if(h===0&&vy<0)vy=0;
+  if(level>.25&&(shoutT-=dt)<0){
+   shoutT=.22;fx.push({k:'t',x:SX()+34,y:sy()-20,vx:rnd(-40,30),vy:-90,t:0,life:.7,s:15+level*30,r:rnd(-.3,.3)});
+  }
+ }
+ if(state==='play'){
+  const sp=150+130*Math.min(dist/9000,1);
+  dist+=sp*dt;if(level>.25)shout+=dt;
+  if(dist>420)$('hint').style.opacity=0;
+  for(const o of obs)o.x-=sp*dt;for(const m of items)m.x-=sp*dt;
+  obs=obs.filter(o=>o.x>-60);
+  if(dist>nextAt)spawn(sp);
+  const x=SX(),y=sy();
+  items=items.filter(m=>{
+   if((m.x-x)**2+(GY-SR-m.h-y)**2<44**2){bonus+=10;fx.push({k:'p',x,y:y-40,vx:0,vy:-70,t:0,life:.8});return false}
+   return m.x>-40;
+  });
+  $('score').textContent=points();
+  if(obs.some(o=>hit(o,x,y)))crash();
+ }
+ if(state==='dead'){
+  dead+=dt;level=0;vy-=1500*dt;h=Math.max(0,h+vy*dt);if(h>0)rot-=9*dt;else rot=Math.PI;
+  if(dead>1.3)finish();
+ }
+}
+let shoutT=0;
+function crash(){
+ state='dead';dead=0;vy=420;shake=1;bleat();
+ for(let i=0;i<14;i++){const a=i/14*6.28;fx.push({k:'w',x:SX(),y:sy(),vx:Math.cos(a)*rnd(80,220),vy:Math.sin(a)*rnd(80,220),t:0,life:rnd(.5,1),s:rnd(5,11)})}
+}
+function bleat(){ // 「メェェ…」
+ if(!ctx||ctx.state!=='running')return;
+ const t=ctx.currentTime,o=ctx.createOscillator(),l=ctx.createOscillator(),lg=ctx.createGain(),f=ctx.createBiquadFilter(),a=ctx.createGain();
+ o.type='sawtooth';o.frequency.setValueAtTime(430,t);o.frequency.linearRampToValueAtTime(250,t+.9);
+ l.frequency.value=11;lg.gain.value=28;l.connect(lg).connect(o.frequency);
+ f.type='bandpass';f.frequency.value=1100;f.Q.value=1.4;
+ a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(.5,t+.04);a.gain.linearRampToValueAtTime(0,t+.95);
+ o.connect(f).connect(a).connect(ctx.destination);o.start(t);l.start(t);o.stop(t+1);l.stop(t+1);
+}
+function finish(){
+ state='end';const s=points();let rank=store.get('rank',[]),me=null,m='';
+ if(mode==='mic'){
+  const best=rank[0]?.s??-1;me={n:$('nick').value.trim()||'ななしさん',s,t:Date.now()};
+  rank.push(me);rank.sort((a,b)=>b.s-a.s||a.t-b.t);rank=rank.slice(0,10);store.set('rank',rank);
+  const p=rank.indexOf(me);m=s>best?'自己ベスト更新！':p>=0?`${p+1}位にランクイン`:'ランク外…もっと叫べる！';
+ }else m='声なしモードは記録に残りません';
+ $('endS').textContent=s;$('endM').textContent=m;
+ $('endV').textContent=mode==='mic'?`叫んだ時間 ${shout.toFixed(1)}秒`:'';
+ $('recal').style.display=mode==='mic'?'':'none';
+ $('rank').innerHTML=rank.map((r,i)=>`<li class="${r===me?'me':''}"><span class="r">${i+1}</span><span class="n">${esc(r.n)}</span><b>${r.s}</b></li>`).join('');
+ show('end');$('end').scrollTop=0;
+}
+
+/* ---- 絵 ---- */
+const circ=(x,y,r)=>{g.beginPath();g.arc(x,y,r,0,7)};
+function rr(x,y,w,ht,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,ht,r):g.rect(x,y,w,ht)}
+function sheep(x,y,s,lv,rotate,air,ko){
+ g.save();g.translate(x,y);g.rotate(rotate);g.scale(s,s);g.lineCap='round';
+ g.strokeStyle=INK;g.lineWidth=6;
+ for(let i=0;i<4;i++){
+  const lx=-14+i*8,sw=air?-5:Math.sin(T*14+i*1.9)*(state==='play'?6:0);
+  g.beginPath();g.moveTo(lx,12);g.lineTo(lx+sw,24);g.stroke();
+ }
+ const p=1+lv*.22,pts=[[-18,-2,12],[-10,-13,12],[4,-15,12],[14,-5,11],[10,8,11],[-4,11,12],[-16,8,11],[0,-2,16]];
+ g.fillStyle=INK;for(const q of pts){circ(q[0]*p,q[1]*p,q[2]*p+3);g.fill()}
+ g.fillStyle='#fff';for(const q of pts){circ(q[0]*p,q[1]*p,q[2]*p);g.fill()}
+ // 顔
+ g.translate(19*p,-7);g.rotate(-lv*.35);g.lineWidth=3;
+ g.fillStyle='#f3c9a0';g.beginPath();g.ellipse(4,2,13,12,0,0,7);g.fill();g.stroke();
+ g.fillStyle='#fff';circ(-1,-10,6);g.fill();circ(6,-11,5);g.fill();
+ g.strokeStyle=INK;g.lineWidth=9;const horn=()=>{g.beginPath();g.arc(-7,-1,6,-2.2,2.6);g.stroke()};horn();
+ g.strokeStyle='#f0a92b';g.lineWidth=4.5;horn();
+ g.strokeStyle=INK;g.lineWidth=2.6;
+ if(ko){g.beginPath();g.moveTo(5,-4);g.lineTo(11,2);g.moveTo(11,-4);g.lineTo(5,2);g.stroke()}
+ else if(lv>.3){g.beginPath();g.moveTo(5,-5);g.lineTo(11,-2);g.lineTo(5,1);g.stroke()}
+ else{g.fillStyle=INK;circ(8,-1,2.4);g.fill()}
+ const mo=ko?.4:lv;
+ g.fillStyle='#d8322a';g.beginPath();g.ellipse(11,8,3+mo*4,1.2+mo*8,-.2,0,7);g.fill();g.lineWidth=2;g.stroke();
+ g.restore();
+}
+function bamboo(o){
+ const top=GY-o.lo*R,w=18;
+ [[-w,26],[w,14],[0,0]].forEach(([dx,dy],i)=>{
+  const x=o.x+dx-w/2,y=top+dy;
+  g.fillStyle=['#4f9a3a','#3f8733','#69b545'][i];g.strokeStyle=INK;g.lineWidth=3;
+  g.beginPath();g.moveTo(x,y+18);g.lineTo(x+w,y);g.lineTo(x+w,GY);g.lineTo(x,GY);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#f4f0c4';g.beginPath();g.ellipse(x+w/2,y+10,4,9,.75,0,7);g.fill();
+  g.lineWidth=2;for(let k=y+52;k<GY-30;k+=46){g.beginPath();g.moveTo(x,k);g.lineTo(x+w,k);g.stroke()}
+ });
+ g.fillStyle='#d9a441';g.lineWidth=3;rr(o.x-33,GY-34,66,36,5);g.fill();g.stroke();
+ g.fillStyle='#d8322a';g.fillRect(o.x-31.5,GY-23,63,7);
+}
+function lanterns(o){
+ const bot=GY-o.hi*R,lh=58;g.strokeStyle=INK;g.lineWidth=3;
+ g.beginPath();g.moveTo(o.x,-10);g.lineTo(o.x,bot);g.stroke();
+ for(let y=bot-lh/2-5,i=0;y>-lh;y-=lh+8,i++){
+  g.fillStyle=i%2?'#fff1c9':'#e2402f';g.beginPath();g.ellipse(o.x,y,27,lh/2-3,0,0,7);g.fill();g.stroke();
+  g.lineWidth=1.3;for(const k of [-12,0,12]){const e=27*Math.sqrt(1-(k/27)**2);g.beginPath();g.moveTo(o.x-e,y+k);g.lineTo(o.x+e,y+k);g.stroke()}
+  g.lineWidth=3;g.fillStyle=INK;g.fillRect(o.x-12,y-lh/2-1,24,6);g.fillRect(o.x-12,y+lh/2-5,24,6);
+ }
+}
+function mikan(x,y){
+ y+=Math.sin(T*4+x*.01)*4;g.strokeStyle=INK;g.lineWidth=3;
+ g.fillStyle='#ff9a1f';g.beginPath();g.ellipse(x,y,16,14,0,0,7);g.fill();g.stroke();
+ g.fillStyle='#3f8733';g.beginPath();g.ellipse(x+6,y-14,8,4,-.4,0,7);g.fill();g.lineWidth=2;g.stroke();
+}
+function draw(){
+ g.save();
+ if(shake>0&&!calm)g.translate(rnd(-9,9)*shake,rnd(-9,9)*shake);
+ const s=g.createLinearGradient(0,0,0,GY);s.addColorStop(0,'#1c8f94');s.addColorStop(.6,'#7cc5b4');s.addColorStop(1,'#ffe2a6');
+ g.fillStyle=s;g.fillRect(-10,-10,W+20,H+20);
+ g.fillStyle='#e2492f';circ(W*.7,GY-R*.3,Math.min(W*.2,110));g.fill();
+ // 富士山
+ const mw=Math.max(W*.62,300),span=W+mw*2,mx=W+mw*.3-((dist*.06)%span+span)%span,fx0=mx<-mw?mx+span:mx,mh=R*.27;
+ g.fillStyle='#35708f';g.beginPath();g.moveTo(fx0-mw,GY);g.quadraticCurveTo(fx0-mw*.3,GY-mh*.45,fx0-mw*.12,GY-mh);g.lineTo(fx0+mw*.12,GY-mh);g.quadraticCurveTo(fx0+mw*.3,GY-mh*.45,fx0+mw,GY);g.fill();
+ g.fillStyle='#fff';g.beginPath();g.moveTo(fx0-mw*.12,GY-mh);g.lineTo(fx0+mw*.12,GY-mh);g.lineTo(fx0+mw*.2,GY-mh*.76);g.lineTo(fx0+mw*.1,GY-mh*.82);g.lineTo(fx0+mw*.02,GY-mh*.7);g.lineTo(fx0-mw*.08,GY-mh*.83);g.lineTo(fx0-mw*.2,GY-mh*.76);g.fill();
+ // 雲
+ g.fillStyle='rgba(255,255,255,.75)';
+ for(let i=0;i<4;i++){const sp=W+240,x=((i*sp/4+70*i-dist*(.12+.03*i))%sp+sp)%sp-120,y=TOP+R*(.08+.15*i);rr(x,y,96,18,9);g.fill();rr(x+22,y-13,52,20,10);g.fill()}
+ for(const o of obs)if(o.hi<2)lanterns(o);
+ for(const o of obs)if(o.lo>0)bamboo(o);
+ // 地面
+ g.fillStyle='#8fbf4b';g.fillRect(-10,GY,W+20,H-GY+10);g.fillStyle='#6fa33a';g.fillRect(-10,GY+26,W+20,H);
+ g.fillStyle=INK;g.fillRect(-10,GY-1.5,W+20,3);
+ g.strokeStyle=INK;g.lineWidth=2;
+ for(let i=0;i<Math.ceil(W/70)+2;i++){const x=i*70-(dist%70)-20;g.beginPath();g.moveTo(x,GY+18);g.lineTo(x+4,GY+9);g.lineTo(x+8,GY+18);g.stroke()}
+ for(const m of items)mikan(m.x,GY-SR-m.h);
+ // 声の高さマーク
+ if(state==='play'||state==='cal'){
+  const y=GY-SR-level*(R-SR);g.fillStyle='rgba(27,36,48,.28)';rr(8,TOP,8,R,4);g.fill();
+  g.fillStyle='#d8322a';g.strokeStyle=INK;g.lineWidth=2.5;g.beginPath();g.moveTo(5,y-10);g.lineTo(25,y);g.lineTo(5,y+10);g.closePath();g.fill();g.stroke();
+ }
+ if(state==='home'){ // 見出しとボタンの間に、雲に乗ったひつじ
+  const a=$('lead').getBoundingClientRect().bottom,b=$('foot').getBoundingClientRect().top,k=Math.min(2.2,(b-a)/85);
+  if(k>.9){
+   const y=(a+b)/2-4*k+Math.sin(T*2)*4;g.fillStyle='#fff';rr(W/2-46*k,y+20*k,92*k,14*k,7*k);g.fill();
+   sheep(W/2,y,k,Math.max(0,Math.sin(T*1.6))*.9,0,false,false);
+  }
+ }
+ else sheep(SX(),sy()+(h<2?0:Math.sin(T*18)*level*2),1,level,state==='dead'||state==='end'?rot:clamp(-vy/1600,-.4,.3),h>3,state==='dead'||state==='end');
+ g.textAlign='center';g.lineJoin='round';
+ for(const f of fx){
+  const a=1-f.t/f.life;g.globalAlpha=Math.min(1,a*2);
+  if(f.k==='w'){g.fillStyle='#fff';g.strokeStyle=INK;g.lineWidth=2;circ(f.x,f.y,f.s);g.fill();g.stroke()}
+  else{
+   g.save();g.translate(f.x,f.y);g.rotate(f.r||0);g.font=`${f.s||24}px "Dela Gothic One",sans-serif`;g.lineWidth=5;g.strokeStyle=INK;
+   const w=f.k==='p'?'+10':'メェ';g.strokeText(w,0,0);g.fillStyle=f.k==='p'?'#ffb347':'#fff';g.fillText(w,0,0);g.restore();
+  }
+ }
+ g.globalAlpha=1;g.restore();
+}
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last=performance.now();
+requestAnimationFrame(function loop(n){
+ const dt=clamp((n-last)/1000,0,.05);last=n;
+ if(!paused&&state!=='end'){step(dt);draw()}
+ requestAnimationFrame(loop);
+});
+
+/* ---- 操作 ---- */
+let paused=false,busy=false;
+$('nick').value=store.get('nick','');
+async function begin(recal){
+ if(busy)return;busy=true;$('msg').textContent='';$('nick').blur();store.set('nick',$('nick').value.trim());
+ mode='mic';
+ try{await openMic();if(calib&&!recal)startGame();else startCal()}
+ catch(e){
+  state='home';show('home');
+  $('msg').textContent=e.name==='NotAllowedError'?'マイクが許可されていません。ブラウザの設定でこのサイトのマイクを許可して、ページを読み直してください。':'マイクを使えませんでした。SafariかChromeで開いているか確認してください。';
+ }
+ busy=false;
+}
+$('go').onclick=()=>begin(true);
+$('goHold').onclick=()=>{mode='hold';hold=false;level=0;closeMic();startGame()};
+$('again').onclick=()=>{if(mode==='mic')begin(false);else{hold=false;level=0;startGame()}};
+$('recal').onclick=()=>begin(true);
+$('toHome').onclick=()=>{closeMic();resetWorld();state='home';show('home')};
+c.addEventListener('pointerdown',e=>{e.preventDefault();hold=true});
+for(const ev of ['pointerup','pointercancel','blur'])addEventListener(ev,()=>hold=false);
+c.addEventListener('contextmenu',e=>e.preventDefault());
+// 別アプリに切り替えたらマイクを切って一時停止
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return;
+ hold=false;closeMic();
+ if(state==='play'||state==='cal'){paused=true;show('pause')}
+});
+$('pause').onclick=async()=>{
+ if(busy)return;busy=true;
+ try{
+  if(mode==='mic')await openMic();
+  level=0;paused=false;
+  if(state==='cal')startCal();else show('hud');
+ }catch(e){paused=false;resetWorld();state='home';show('home');$('msg').textContent='マイクを再開できませんでした。もう一度「マイクで遊ぶ」を押してください。'}
+ busy=false;
+};
+}
+</script>
+</body>
+</html>
